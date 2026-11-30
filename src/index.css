@@ -88,3 +88,37 @@ a {
   margin: 0 auto;
   padding: 0 1.5rem;
 }
+
+/* SoapBubble sizing helpers */
+.soap-bubble-button.sb-btn-md {
+  min-height: 2.55em;
+  padding: 0 1.15em;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+.soap-bubble-button.sb-btn-sm {
+  min-height: 2.25em;
+  padding: 0 0.85em;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.soap-bubble-button.sb-btn-xs {
+  min-height: 2.05em;
+  padding: 0 0.72em;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.soap-bubble-button.sb-btn-block {
+  width: 100%;
+}
+.soap-bubble-icon-button.soap-bubble-button.sb-icon-sm {
+  width: 2.2em;
+  height: 2.2em;
+  min-height: 2.2em;
+  font-size: 0.8rem;
+}
+.soap-bubble-icon-button.soap-bubble-button.sb-icon-sm svg {
+  width: 1.05em;
+  height: 1.05em;
+}
+

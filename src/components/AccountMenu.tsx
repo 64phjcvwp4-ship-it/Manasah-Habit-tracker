@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Cloud, LogIn, LogOut, User as UserIcon } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { SoapBubbleButton } from './soap-bubble'
 
 export function AccountMenu({
   habitCount,
@@ -55,40 +56,15 @@ export function AccountMenu({
 
   if (!user) {
     return (
-      <button
-        type="button"
-        className="account-signin-btn"
+      <SoapBubbleButton
+        className="sb-btn-sm"
+        tint="rgba(167, 139, 250, 0.18)"
         onClick={() => void signInWithGoogle()}
         disabled={signingIn}
       >
         <LogIn size={15} />
         <span>{signingIn ? 'Signing in…' : 'Sign in'}</span>
-        <style>{`
-          .account-signin-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.45rem;
-            padding: 0.5rem 0.9rem;
-            border-radius: 12px;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            color: var(--text);
-            font-size: 0.85rem;
-            font-weight: 500;
-            white-space: nowrap;
-            transition: background 0.18s, border-color 0.18s, transform 0.15s;
-          }
-          .account-signin-btn:hover:not(:disabled) {
-            background: rgba(167, 139, 250, 0.16);
-            border-color: rgba(167, 139, 250, 0.45);
-            transform: translateY(-1px);
-          }
-          .account-signin-btn:disabled {
-            opacity: 0.6;
-            cursor: wait;
-          }
-        `}</style>
-      </button>
+      </SoapBubbleButton>
     )
   }
 
@@ -101,9 +77,10 @@ export function AccountMenu({
 
   return (
     <div className="account-menu-wrap" ref={menuRef}>
-      <button
-        type="button"
-        className="account-trigger"
+      <SoapBubbleButton
+        className="sb-btn-sm account-bubble-trigger"
+        radius={14}
+        tint="rgba(255, 255, 255, 0.08)"
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
@@ -127,7 +104,7 @@ export function AccountMenu({
           title={isCloudMode ? 'Synced to cloud' : 'Syncing…'}
         />
         <ChevronDown size={14} className={`chevron ${open ? 'open' : ''}`} />
-      </button>
+      </SoapBubbleButton>
 
       {open && (
         <div className="account-dropdown" role="menu">
@@ -151,10 +128,12 @@ export function AccountMenu({
             </div>
           </div>
 
-          <button
-            type="button"
+          <SoapBubbleButton
             role="menuitem"
-            className="account-signout-btn"
+            className="sb-btn-sm sb-btn-block account-signout-soap"
+            radius={12}
+            tint="rgba(248, 113, 113, 0.24)"
+            soapColor="#fca5a5"
             onClick={() => {
               setOpen(false)
               void signOutUser()
@@ -162,7 +141,7 @@ export function AccountMenu({
           >
             <LogOut size={14} />
             <span>Sign out</span>
-          </button>
+          </SoapBubbleButton>
         </div>
       )}
 

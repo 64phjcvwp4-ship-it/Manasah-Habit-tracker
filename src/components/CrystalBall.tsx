@@ -4,6 +4,7 @@ import type { Habit } from '../lib/habits'
 import { useAuth } from '../contexts/AuthContext'
 import { Send, X, Sparkles, RotateCcw } from 'lucide-react'
 import Strands from './Strands.jsx'
+import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
 
 interface ChatMessage {
   role: 'user' | 'ai'
@@ -143,17 +144,27 @@ export function CrystalBall({
         <div className="chat-head">
           <span>Maloxie Habit Coach</span>
           <div className="chat-head-actions">
-            <button
-              type="button"
+            <SoapBubbleIconButton
+              className="sb-icon-sm"
+              radius={8}
+              tint="rgba(255, 255, 255, 0.05)"
+              oilOpacity={0.4}
               onClick={clearChat}
               aria-label="Reset conversation"
               title="Reset conversation"
             >
-              <RotateCcw size={15} />
-            </button>
-            <button type="button" onClick={onClose} aria-label="Close">
-              <X size={18} />
-            </button>
+              <RotateCcw size={14} />
+            </SoapBubbleIconButton>
+            <SoapBubbleIconButton
+              className="sb-icon-sm"
+              radius={8}
+              tint="rgba(255, 255, 255, 0.05)"
+              oilOpacity={0.4}
+              onClick={onClose}
+              aria-label="Close"
+            >
+              <X size={16} />
+            </SoapBubbleIconButton>
           </div>
         </div>
         <div className="chat-body">
@@ -171,15 +182,17 @@ export function CrystalBall({
         </div>
         <div className="chat-quick-prompts">
           {QUICK_PROMPTS.map(prompt => (
-            <button
+            <SoapBubbleButton
               key={prompt}
-              type="button"
-              className="quick-prompt-btn"
+              className="sb-btn-xs"
+              radius={9}
+              tint="rgba(167, 139, 250, 0.16)"
+              style={{ color: 'var(--accent-2)' }}
               disabled={listening}
               onClick={() => void sendMessage(prompt)}
             >
               {prompt}
-            </button>
+            </SoapBubbleButton>
           ))}
         </div>
         <div className="chat-input">
@@ -190,9 +203,17 @@ export function CrystalBall({
             onKeyDown={e => e.key === 'Enter' && void sendMessage(input)}
             placeholder="Ask about your habits…"
           />
-          <button type="button" onClick={() => void sendMessage(input)} disabled={!input.trim() || listening}>
+          <SoapBubbleIconButton
+            radius={12}
+            tint="rgba(167, 139, 250, 0.34)"
+            soapColor="#c4b5fd"
+            style={{ width: 42, height: 42, minHeight: 42, flexShrink: 0 }}
+            onClick={() => void sendMessage(input)}
+            disabled={!input.trim() || listening}
+            aria-label="Send message"
+          >
             <Send size={16} />
-          </button>
+          </SoapBubbleIconButton>
         </div>
       </div>
 
@@ -256,14 +277,8 @@ export function CrystalBall({
         .chat-head-actions {
           display: flex;
           align-items: center;
-          gap: 0.25rem;
+          gap: 0.4rem;
         }
-        .chat-head button {
-          color: var(--muted);
-          padding: 5px;
-          border-radius: 6px;
-        }
-        .chat-head button:hover { color: var(--text); background: rgba(255,255,255,0.06); }
         .chat-body {
           flex: 1;
           overflow-y: auto;
@@ -315,26 +330,14 @@ export function CrystalBall({
         }
         .chat-quick-prompts {
           display: flex;
-          gap: 0.4rem;
-          padding: 0.45rem 1rem 0.15rem;
+          gap: 0.45rem;
+          padding: 0.5rem 1rem 0.35rem;
           flex-wrap: wrap;
-        }
-        .quick-prompt-btn {
-          padding: 0.28rem 0.6rem;
-          border-radius: 8px;
-          background: rgba(167, 139, 250, 0.12);
-          border: 1px solid rgba(167, 139, 250, 0.25);
-          color: var(--accent-2);
-          font-size: 0.75rem;
-          font-weight: 500;
-          transition: background 0.18s;
-        }
-        .quick-prompt-btn:hover:not(:disabled) {
-          background: rgba(167, 139, 250, 0.22);
         }
         .chat-input {
           display: flex;
-          gap: 0.5rem;
+          align-items: center;
+          gap: 0.55rem;
           padding: 0.65rem 1rem 1rem;
           border-top: 1px solid var(--border);
         }
@@ -354,20 +357,6 @@ export function CrystalBall({
         }
         .chat-input input:focus {
           border-color: rgba(167, 139, 250, 0.5);
-        }
-        .chat-input button {
-          width: 42px;
-          height: 42px;
-          border-radius: 12px;
-          background: var(--accent);
-          color: #0a0014;
-          display: grid;
-          place-items: center;
-          transition: opacity 0.2s;
-        }
-        .chat-input button:disabled {
-          opacity: 0.4;
-          cursor: not-allowed;
         }
       `}</style>
     </div>

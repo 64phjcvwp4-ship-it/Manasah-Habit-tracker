@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts'
 import type { Habit } from '../lib/habits'
+import { SoapBubbleButton } from './soap-bubble'
 
 type ChartView = 'area' | 'bar'
 
@@ -108,22 +109,24 @@ export function WeeklyCompletionSection({
 
         {habits.length > 0 && (
           <div className="weekly-view-switch" role="group" aria-label="Chart display style">
-            <button
-              type="button"
-              className={chartView === 'area' ? 'active' : ''}
+            <SoapBubbleButton
+              className="sb-btn-xs"
+              tint={chartView === 'area' ? 'rgba(167, 139, 250, 0.34)' : 'rgba(255, 255, 255, 0.04)'}
+              oilOpacity={chartView === 'area' ? 0.85 : 0.4}
               aria-pressed={chartView === 'area'}
               onClick={() => setChartView('area')}
             >
               Trend
-            </button>
-            <button
-              type="button"
-              className={chartView === 'bar' ? 'active' : ''}
+            </SoapBubbleButton>
+            <SoapBubbleButton
+              className="sb-btn-xs"
+              tint={chartView === 'bar' ? 'rgba(167, 139, 250, 0.34)' : 'rgba(255, 255, 255, 0.04)'}
+              oilOpacity={chartView === 'bar' ? 0.85 : 0.4}
               aria-pressed={chartView === 'bar'}
               onClick={() => setChartView('bar')}
             >
               Daily bars
-            </button>
+            </SoapBubbleButton>
           </div>
         )}
       </div>
@@ -132,9 +135,13 @@ export function WeeklyCompletionSection({
         <div className="weekly-empty glass">
           <p>Create your first habit above to track your 7-day completion percentage.</p>
           {onAddFirstHabit && (
-            <button type="button" className="weekly-empty-btn" onClick={onAddFirstHabit}>
+            <SoapBubbleButton
+              className="sb-btn-sm"
+              tint="rgba(167, 139, 250, 0.25)"
+              onClick={onAddFirstHabit}
+            >
               Add a habit
-            </button>
+            </SoapBubbleButton>
           )}
         </div>
       ) : (
@@ -334,28 +341,7 @@ export function WeeklyCompletionSection({
         .weekly-view-switch {
           display: inline-flex;
           align-items: center;
-          gap: 0.25rem;
-          padding: 0.25rem;
-          border-radius: 10px;
-          background: rgba(18, 15, 28, 0.72);
-          border: 1px solid var(--border);
-        }
-        .weekly-view-switch button {
-          padding: 0.42rem 0.85rem;
-          border-radius: 7px;
-          font-size: 0.8rem;
-          font-weight: 500;
-          color: var(--muted);
-          white-space: nowrap;
-          flex-shrink: 0;
-          transition: color 0.18s, background 0.18s;
-        }
-        .weekly-view-switch button:hover {
-          color: var(--text);
-        }
-        .weekly-view-switch button.active {
-          color: var(--text);
-          background: rgba(167, 139, 250, 0.22);
+          gap: 0.5rem;
         }
         .weekly-panel {
           padding: 1.5rem;

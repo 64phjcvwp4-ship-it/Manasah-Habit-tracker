@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Flame, Sparkles, Trophy, X } from 'lucide-react'
-import { StarButton } from './StarButton'
+import { SoapBubbleButton } from './soap-bubble'
 import type { Habit } from '../App'
 
 export type MilestoneEvent = {
@@ -202,7 +202,9 @@ export function MilestoneModal({
         </p>
         <p className="milestone-sub">{copy.subtitle}</p>
 
-        <StarButton onClick={onClose}>Keep going</StarButton>
+        <SoapBubbleButton tint="rgba(167, 139, 250, 0.28)" onClick={onClose}>
+          Keep going
+        </SoapBubbleButton>
       </div>
 
       <style>{`

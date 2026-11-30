@@ -23,6 +23,7 @@ import {
   type Habit,
   type HabitCategory,
 } from '../lib/habits'
+import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
 
 export function HabitBoard({
   habits,
@@ -199,14 +200,16 @@ export function HabitBoard({
           <form className="habit-edit-panel" onSubmit={e => handleEditSubmit(e, h.id)}>
             <div className="edit-panel-header">
               <span>Edit habit</span>
-              <button
-                type="button"
-                className="edit-cancel-icon"
+              <SoapBubbleIconButton
+                className="sb-icon-sm"
+                radius={8}
+                tint="rgba(255, 255, 255, 0.05)"
+                oilOpacity={0.4}
                 onClick={() => setEditingId(null)}
                 aria-label="Cancel editing"
               >
                 <X size={14} />
-              </button>
+              </SoapBubbleIconButton>
             </div>
             <input
               type="text"
@@ -267,20 +270,26 @@ export function HabitBoard({
               </div>
             </div>
             <div className="edit-actions">
-              <button
-                type="button"
-                className="edit-cancel-btn"
+              <SoapBubbleButton
+                className="sb-btn-xs"
+                radius={9}
+                tint="rgba(255, 255, 255, 0.05)"
+                oilOpacity={0.45}
+                style={{ color: 'var(--muted)' }}
                 onClick={() => setEditingId(null)}
               >
                 Cancel
-              </button>
-              <button
+              </SoapBubbleButton>
+              <SoapBubbleButton
                 type="submit"
-                className="edit-save-btn"
+                className="sb-btn-xs"
+                radius={9}
+                tint="rgba(167, 139, 250, 0.34)"
+                soapColor="#c4b5fd"
                 disabled={!editDraft.name.trim()}
               >
                 Save
-              </button>
+              </SoapBubbleButton>
             </div>
           </form>
         ) : (
@@ -326,9 +335,12 @@ export function HabitBoard({
                 Streak frozen today
               </span>
             ) : (
-              <button
-                type="button"
-                className="use-token-btn"
+              <SoapBubbleButton
+                className="sb-btn-xs"
+                radius={9}
+                tint="rgba(56, 189, 248, 0.2)"
+                soapColor="#7dd3fc"
+                style={{ color: '#bae6fd' }}
                 onClick={() => onUseToken(h.id)}
                 disabled={!canUseToken}
                 title={
@@ -340,14 +352,17 @@ export function HabitBoard({
                 }
               >
                 <Snowflake size={13} />
-                Use Token
-              </button>
+                <span>Use Token</span>
+              </SoapBubbleButton>
             )}
 
             {onSetReminder && !isEditing && (
-              <button
-                type="button"
-                className={`reminder-chip-btn ${reminderLabel ? 'active' : ''}`}
+              <SoapBubbleButton
+                className="sb-btn-xs"
+                radius={9}
+                tint={reminderLabel ? 'rgba(167, 139, 250, 0.28)' : 'rgba(255, 255, 255, 0.05)'}
+                oilOpacity={reminderLabel ? 0.8 : 0.45}
+                style={{ color: reminderLabel ? '#e9d5ff' : 'var(--muted)', fontVariantNumeric: 'tabular-nums' }}
                 onClick={() => openReminderPicker(h)}
                 aria-expanded={isPickingReminder}
                 aria-label={
@@ -359,26 +374,32 @@ export function HabitBoard({
               >
                 <Bell size={12} />
                 <span>{reminderLabel || 'Remind'}</span>
-              </button>
+              </SoapBubbleButton>
             )}
 
             {onEdit && !isEditing && (
-              <button
-                type="button"
-                className="edit-habit-btn"
+              <SoapBubbleIconButton
+                className="sb-icon-sm"
+                radius={8}
+                tint="rgba(167, 139, 250, 0.14)"
+                oilOpacity={0.5}
+                style={{ color: 'var(--muted)' }}
                 onClick={() => startEdit(h)}
                 aria-label={`Edit ${h.name}`}
                 title="Edit habit"
               >
                 <Pencil size={13} />
-              </button>
+              </SoapBubbleIconButton>
             )}
 
             {onDelete && (
               confirmDeleteId === h.id ? (
-                <button
-                  type="button"
-                  className="delete-confirm-btn"
+                <SoapBubbleButton
+                  className="sb-btn-xs"
+                  radius={8}
+                  tint="rgba(248, 113, 113, 0.34)"
+                  soapColor="#fca5a5"
+                  style={{ color: '#fecaca' }}
                   onClick={() => {
                     onDelete(h.id)
                     setConfirmDeleteId(null)
@@ -387,17 +408,20 @@ export function HabitBoard({
                   title="Click again to delete habit"
                 >
                   Delete?
-                </button>
+                </SoapBubbleButton>
               ) : (
-                <button
-                  type="button"
-                  className="delete-habit-btn"
+                <SoapBubbleIconButton
+                  className="sb-icon-sm"
+                  radius={8}
+                  tint="rgba(248, 113, 113, 0.14)"
+                  oilOpacity={0.45}
+                  style={{ color: 'var(--muted)' }}
                   onClick={() => setConfirmDeleteId(h.id)}
                   aria-label={`Delete ${h.name}`}
                   title="Delete habit"
                 >
                   <Trash2 size={13} />
-                </button>
+                </SoapBubbleIconButton>
               )
             )}
           </div>
@@ -416,13 +440,21 @@ export function HabitBoard({
               required
               aria-label={`Reminder time for ${h.name}`}
             />
-            <button type="submit" className="reminder-save-btn">
+            <SoapBubbleButton
+              type="submit"
+              className="sb-btn-xs"
+              radius={8}
+              tint="rgba(167, 139, 250, 0.32)"
+              soapColor="#c4b5fd"
+            >
               Save
-            </button>
+            </SoapBubbleButton>
             {reminderLabel && (
-              <button
-                type="button"
-                className="reminder-off-btn"
+              <SoapBubbleIconButton
+                className="sb-icon-sm"
+                radius={8}
+                tint="rgba(248, 113, 113, 0.18)"
+                style={{ color: '#fca5a5' }}
                 onClick={() => {
                   onSetReminder(h.id, '')
                   setReminderPickerId(null)
@@ -431,16 +463,19 @@ export function HabitBoard({
                 aria-label={`Turn off reminder for ${h.name}`}
               >
                 <BellOff size={13} />
-              </button>
+              </SoapBubbleIconButton>
             )}
-            <button
-              type="button"
-              className="reminder-cancel-btn"
+            <SoapBubbleIconButton
+              className="sb-icon-sm"
+              radius={8}
+              tint="rgba(255, 255, 255, 0.06)"
+              oilOpacity={0.4}
+              style={{ color: 'var(--muted)' }}
               onClick={() => setReminderPickerId(null)}
               aria-label="Close reminder picker"
             >
               <X size={13} />
-            </button>
+            </SoapBubbleIconButton>
           </form>
         )}
 
@@ -489,15 +524,18 @@ export function HabitBoard({
               disabled={habitTags.length >= VALIDATION_LIMITS.MAX_TAGS_COUNT}
               aria-label={`Add custom tag for ${h.name}`}
             />
-            <button
+            <SoapBubbleIconButton
               type="submit"
-              className="tag-submit-btn"
+              className="sb-icon-sm"
+              radius={8}
+              tint="rgba(167, 139, 250, 0.22)"
+              style={{ flexShrink: 0 }}
               disabled={!tagDraft.trim() || habitTags.length >= VALIDATION_LIMITS.MAX_TAGS_COUNT}
               aria-label={`Save tag for ${h.name}`}
               title="Add tag"
             >
               <Plus size={13} />
-            </button>
+            </SoapBubbleIconButton>
           </form>
         </div>
 
@@ -535,15 +573,18 @@ export function HabitBoard({
               disabled={h.notes.length >= VALIDATION_LIMITS.MAX_NOTES_COUNT}
               aria-label={`Add note for ${h.name}`}
             />
-            <button
+            <SoapBubbleIconButton
               type="submit"
-              className="note-submit-btn"
+              className="sb-icon-sm"
+              radius={8}
+              tint="rgba(167, 139, 250, 0.24)"
+              style={{ flexShrink: 0 }}
               disabled={!draft.trim() || h.notes.length >= VALIDATION_LIMITS.MAX_NOTES_COUNT}
               aria-label={`Save log for ${h.name}`}
               title="Add log"
             >
               <MessageSquarePlus size={14} />
-            </button>
+            </SoapBubbleIconButton>
           </form>
         </div>
       </div>
@@ -559,18 +600,22 @@ export function HabitBoard({
               cat === 'All'
                 ? habits.length
                 : habits.filter(h => (h.category || 'Other') === cat).length
+            const isActive = activeFilter === cat
             return (
-              <button
+              <SoapBubbleButton
                 key={cat}
-                type="button"
                 role="tab"
-                aria-selected={activeFilter === cat}
-                className={`cat-tab ${activeFilter === cat ? 'active' : ''}`}
+                aria-selected={isActive}
+                className="sb-btn-sm"
+                radius={10}
+                tint={isActive ? 'rgba(167, 139, 250, 0.34)' : 'rgba(255, 255, 255, 0.04)'}
+                oilOpacity={isActive ? 0.85 : 0.42}
+                style={{ color: isActive ? 'var(--text)' : 'var(--muted)' }}
                 onClick={() => setSelectedCategory(cat)}
               >
                 <span>{cat}</span>
                 <span className="cat-count">{count}</span>
-              </button>
+              </SoapBubbleButton>
             )
           })}
         </div>
@@ -597,16 +642,19 @@ export function HabitBoard({
             )}
           </div>
 
-          <button
-            type="button"
-            className={`group-toggle ${grouped ? 'active' : ''}`}
+          <SoapBubbleButton
+            className="sb-btn-sm"
+            radius={10}
+            tint={grouped ? 'rgba(167, 139, 250, 0.32)' : 'rgba(255, 255, 255, 0.04)'}
+            oilOpacity={grouped ? 0.82 : 0.42}
+            style={{ color: grouped ? 'var(--text)' : 'var(--muted)' }}
             onClick={() => setGrouped(g => !g)}
             aria-pressed={grouped}
             title={grouped ? 'Switch to flat grid' : 'Group by category'}
           >
             {grouped ? <Layers size={15} /> : <LayoutGrid size={15} />}
             <span>{grouped ? 'Grouped' : 'Grid'}</span>
-          </button>
+          </SoapBubbleButton>
         </div>
       </div>
 
@@ -617,26 +665,33 @@ export function HabitBoard({
             <span>Tags</span>
           </span>
           <div className="tag-filter-tabs">
-            <button
-              type="button"
-              className={`tag-filter-btn ${activeTagFilter === 'All' ? 'active' : ''}`}
+            <SoapBubbleButton
+              className="sb-btn-xs"
+              radius={9}
+              tint={activeTagFilter === 'All' ? 'rgba(167, 139, 250, 0.34)' : 'rgba(255, 255, 255, 0.04)'}
+              oilOpacity={activeTagFilter === 'All' ? 0.85 : 0.42}
+              style={{ color: activeTagFilter === 'All' ? 'var(--text)' : 'var(--muted)' }}
               aria-pressed={activeTagFilter === 'All'}
               onClick={() => setSelectedTag('All')}
             >
               All tags
-            </button>
+            </SoapBubbleButton>
             {availableTags.map(t => {
               const isSelected = activeTagFilter.toLowerCase() === t.key
               return (
-                <button
+                <SoapBubbleButton
                   key={t.key}
-                  type="button"
-                  className={`tag-filter-btn ${isSelected ? 'active' : ''}`}
+                  className="sb-btn-xs"
+                  radius={9}
+                  tint={isSelected ? 'rgba(167, 139, 250, 0.34)' : 'rgba(255, 255, 255, 0.04)'}
+                  oilOpacity={isSelected ? 0.85 : 0.42}
+                  style={{ color: isSelected ? 'var(--text)' : 'var(--muted)' }}
                   aria-pressed={isSelected}
                   onClick={() => setSelectedTag(isSelected ? 'All' : t.label)}
                 >
-                  #{t.label} <span className="cat-count">{t.count}</span>
-                </button>
+                  <span>#{t.label}</span>
+                  <span className="cat-count">{t.count}</span>
+                </SoapBubbleButton>
               )
             })}
           </div>
@@ -647,9 +702,11 @@ export function HabitBoard({
         <div className="empty-state">
           <p>No habits match the current filters.</p>
           {(activeFilter !== 'All' || activeTagFilter !== 'All' || Boolean(normalizedQuery)) && (
-            <button
-              type="button"
-              className="clear-filters-btn"
+            <SoapBubbleButton
+              className="sb-btn-sm"
+              radius={10}
+              tint="rgba(167, 139, 250, 0.28)"
+              style={{ color: 'var(--accent-2)' }}
               onClick={() => {
                 setSelectedCategory('All')
                 setSelectedTag('All')
@@ -657,7 +714,7 @@ export function HabitBoard({
               }}
             >
               Reset filters
-            </button>
+            </SoapBubbleButton>
           )}
         </div>
       ) : grouped ? (
@@ -742,57 +799,13 @@ export function HabitBoard({
         .category-tabs {
           display: flex;
           align-items: center;
-          gap: 0.45rem;
+          gap: 0.5rem;
           flex-wrap: wrap;
-        }
-        .cat-tab {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.4rem;
-          padding: 0.4rem 0.8rem;
-          border-radius: 10px;
-          background: rgba(18, 15, 28, 0.72);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          color: var(--muted);
-          font-size: 0.82rem;
-          font-weight: 500;
-          white-space: nowrap;
-          transition: color 0.18s, border-color 0.18s, background 0.18s;
-        }
-        .cat-tab:hover {
-          color: var(--text);
-          border-color: rgba(167, 139, 250, 0.4);
-        }
-        .cat-tab.active {
-          color: var(--text);
-          background: rgba(167, 139, 250, 0.18);
-          border-color: rgba(167, 139, 250, 0.48);
         }
         .cat-count {
           font-size: 0.72rem;
           opacity: 0.75;
           font-variant-numeric: tabular-nums;
-        }
-        .group-toggle {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.4rem;
-          padding: 0.42rem 0.85rem;
-          border-radius: 10px;
-          background: rgba(18, 15, 28, 0.72);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          color: var(--muted);
-          font-size: 0.82rem;
-          font-weight: 500;
-          height: 36px;
-          white-space: nowrap;
-          transition: color 0.18s, border-color 0.18s, background 0.18s;
-        }
-        .group-toggle:hover,
-        .group-toggle.active {
-          color: var(--text);
-          background: rgba(167, 139, 250, 0.18);
-          border-color: rgba(167, 139, 250, 0.45);
         }
         .habit-groups {
           display: flex;
@@ -836,7 +849,7 @@ export function HabitBoard({
           backdrop-filter: blur(12px);
           transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
           color: inherit;
-          overflow: hidden;
+          overflow: visible;
         }
         .habit-card:hover {
           border-color: color-mix(in srgb, var(--accent) 50%, transparent);

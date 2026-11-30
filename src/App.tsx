@@ -1,7 +1,8 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { PrismBackground } from './components/PrismBackground'
-import { MoxieLogo, USER_LOGO_SRC } from './components/MoxieLogo'
-import { GlassSlabLogo } from './components/glass-slab-logo'
+import { MoxieLogo } from './components/MoxieLogo'
+import { MetallicLogo } from './components/MetallicLogo'
+import { IntroPage } from './components/IntroPage'
 import { CrystalBall } from './components/CrystalBall'
 import { HabitBoard } from './components/HabitBoard'
 import { WeeklyCompletionSection } from './components/WeeklyCompletionSection'
@@ -19,6 +20,7 @@ import { useHabitReminders } from './hooks/useHabitReminders'
 import { VALIDATION_LIMITS } from './firebase'
 import { HABIT_CATEGORIES, normalizeReminderTime, type Habit, type HabitCategory } from './lib/habits'
 import { Bell, Plus, Sparkles, Target, Flame, MessageCircle, Cloud, X } from 'lucide-react'
+import { SoapBubbleButton } from './components/soap-bubble'
 import './App.css'
 
 export { HABIT_CATEGORIES, type Habit, type HabitCategory }
@@ -50,6 +52,13 @@ export default function App() {
     sendTestNotification,
   } = useHabitReminders(habits)
 
+  const [demoMode, setDemoMode] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('maloxie-demo-mode') === '1'
+    } catch {
+      return false
+    }
+  })
   const [showAI, setShowAI] = useState(false)
   const [addingHabit, setAddingHabit] = useState(false)
   const [newHabitName, setNewHabitName] = useState('')
@@ -60,6 +69,38 @@ export default function App() {
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const celebratedRef = useRef<Set<string>>(new Set())
   const containerRef = useRef<HTMLDivElement>(null)
+
+  const isSignedIn = Boolean(user && user.emailVerified)
+
+  useEffect(() => {
+    if (isSignedIn && demoMode) {
+      setDemoMode(false)
+      try {
+        sessionStorage.removeItem('maloxie-demo-mode')
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [isSignedIn, demoMode])
+
+  const enterDemoMode = () => {
+    setDemoMode(true)
+    setBannerDismissed(false)
+    try {
+      sessionStorage.setItem('maloxie-demo-mode', '1')
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const exitDemoMode = () => {
+    setDemoMode(false)
+    try {
+      sessionStorage.removeItem('maloxie-demo-mode')
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   const handleToggleHabit = async (id: string) => {
     const updatedHabit = await toggleHabit(id)
@@ -114,6 +155,49 @@ export default function App() {
   const doneToday = habits.filter(h => h.completedToday).length
   const scheduledRemindersCount = habits.filter(h => Boolean(normalizeReminderTime(h.reminderTime))).length
 
+  if (!authReady) {
+    return (
+      <div className="auth-gate-loading">
+        <PrismBackground />
+        <div className="auth-gate-loading-inner">
+          <MoxieLogo />
+          <p>Checking session…</p>
+        </div>
+        <style>{`
+          .auth-gate-loading {
+            position: relative;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            color: var(--text);
+          }
+          .auth-gate-loading-inner {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.75rem;
+            color: var(--muted);
+            font-size: 0.9rem;
+          }
+        `}</style>
+      </div>
+    )
+  }
+
+  if (!isSignedIn && !demoMode) {
+    return (
+      <IntroPage
+        signingIn={signingIn}
+        authError={authError}
+        onClearError={clearAuthError}
+        onSignIn={() => void signInWithGoogle()}
+        onUseDemo={enterDemoMode}
+      />
+    )
+  }
+
   return (
     <div className="app" ref={containerRef}>
       <PrismBackground />
@@ -166,24 +250,7 @@ export default function App() {
               placeItems: 'center',
             }}
           >
-            <GlassSlabLogo
-              logo={USER_LOGO_SRC}
-              colorPreset="oilDark"
-              slabs={17}
-              depth={0.75}
-              elevation={60}
-              colors={['#2b1e4a', '#141418', '#0d0d10', '#08080b', '#050507']}
-              oilFinish="dark"
-              density={1.65}
-              reflectivity={1.65}
-              ambient={0.08}
-              exposure={0.85}
-              logoScale={0.92}
-              backgroundColor="transparent"
-              height={180}
-              style={{ width: 180, height: 180 }}
-              aria-label="Maloxie glass slab logo"
-            />
+            <MetallicLogo size={180} ariaLabel="Maloxie metallic logo" />
           </div>
           <div className="hero-badge">
             <Sparkles size={14} />
@@ -228,30 +295,47 @@ export default function App() {
                 </span>
               )}
             </div>
-            <button className="add-btn" onClick={() => setAddingHabit(v => !v)}>
-              <Plus size={18} />
-              {addingHabit ? 'Close' : 'Add habit'}
-            </button>
+            <SoapBubbleButton
+              className="sb-btn-sm"
+              radius={12}
+              tint="rgba(167, 139, 250, 0.24)"
+              style={{ color: 'var(--accent-2)' }}
+              onClick={() => setAddingHabit(v => !v)}
+            >
+              <Plus size={17} />
+              <span>{addingHabit ? 'Close' : 'Add habit'}</span>
+            </SoapBubbleButton>
           </div>
 
-          {authReady && !user && !bannerDismissed && (
+          {authReady && !isSignedIn && !bannerDismissed && (
             <div className="sync-banner glass">
               <div className="sync-banner-copy">
                 <Cloud size={17} />
                 <div>
-                  <strong>Save your progress across devices</strong>
+                  <strong>Demo mode · Save your progress across devices</strong>
                   <span>Sign in with Google to back up your habits, freeze tokens, and daily notes to your account.</span>
                 </div>
               </div>
               <div className="sync-banner-actions">
-                <button
-                  type="button"
-                  className="sync-signin-btn"
+                <SoapBubbleButton
+                  className="sb-btn-sm"
+                  radius={10}
+                  tint="rgba(167, 139, 250, 0.3)"
                   onClick={() => void signInWithGoogle()}
                   disabled={signingIn}
                 >
                   {signingIn ? 'Signing in…' : 'Sign in with Google'}
-                </button>
+                </SoapBubbleButton>
+                <SoapBubbleButton
+                  className="sb-btn-sm"
+                  radius={10}
+                  tint="rgba(255, 255, 255, 0.05)"
+                  oilOpacity={0.45}
+                  style={{ color: 'var(--muted)' }}
+                  onClick={exitDemoMode}
+                >
+                  Exit demo
+                </SoapBubbleButton>
                 <button
                   type="button"
                   className="sync-dismiss-btn"
@@ -303,9 +387,16 @@ export default function App() {
                   aria-label="Daily reminder time (optional)"
                 />
               </label>
-              <button type="submit" className="add-submit-btn" disabled={!newHabitName.trim()}>
+              <SoapBubbleButton
+                type="submit"
+                className="sb-btn-sm"
+                radius={10}
+                tint="rgba(167, 139, 250, 0.34)"
+                soapColor="#c4b5fd"
+                disabled={!newHabitName.trim()}
+              >
                 Create
-              </button>
+              </SoapBubbleButton>
             </form>
           )}
 
@@ -332,21 +423,25 @@ export default function App() {
             </div>
             <div className="reminders-bar-actions">
               {notificationPermission === 'default' && (
-                <button
-                  type="button"
-                  className="reminder-enable-btn"
+                <SoapBubbleButton
+                  className="sb-btn-xs"
+                  radius={9}
+                  tint="rgba(167, 139, 250, 0.26)"
                   onClick={() => void requestNotificationPermission()}
                 >
                   Enable browser alerts
-                </button>
+                </SoapBubbleButton>
               )}
-              <button
-                type="button"
-                className="reminder-test-btn"
+              <SoapBubbleButton
+                className="sb-btn-xs"
+                radius={9}
+                tint="rgba(255, 255, 255, 0.05)"
+                oilOpacity={0.45}
+                style={{ color: 'var(--muted)' }}
                 onClick={() => void sendTestNotification()}
               >
                 Test alert
-              </button>
+              </SoapBubbleButton>
             </div>
           </div>
 

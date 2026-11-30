@@ -1,5 +1,6 @@
 import { BellRing, Check, X } from 'lucide-react'
 import type { ReminderAlert } from '../hooks/useHabitReminders'
+import { SoapBubbleButton } from './soap-bubble'
 
 export function ReminderToast({
   alerts,
@@ -38,14 +39,14 @@ export function ReminderToast({
           </div>
           <div className="reminder-toast-actions">
             {!alert.isTest && alert.habitId && (
-              <button
-                type="button"
-                className="reminder-done-btn"
+              <SoapBubbleButton
+                className="sb-btn-xs"
+                tint="rgba(167, 139, 250, 0.3)"
                 onClick={() => onComplete(alert.habitId, alert.key)}
               >
                 <Check size={14} />
                 Done
-              </button>
+              </SoapBubbleButton>
             )}
             <button
               type="button"
