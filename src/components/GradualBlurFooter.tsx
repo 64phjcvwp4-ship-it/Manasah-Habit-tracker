@@ -1,6 +1,7 @@
+import { memo } from 'react'
 import GradualBlur from './GradualBlur.jsx'
 
-export function GradualBlurFooter() {
+export const GradualBlurFooter = memo(function GradualBlurFooter() {
   return (
     <GradualBlur
       position="bottom"
@@ -8,7 +9,7 @@ export function GradualBlurFooter() {
       height="5rem"
       width={undefined}
       strength={2}
-      layers={6}
+      layers={3}
       curve="bezier"
       exponential
       opacity={1}
@@ -19,4 +20,4 @@ export function GradualBlurFooter() {
       style={undefined}
     />
   )
-}
+})

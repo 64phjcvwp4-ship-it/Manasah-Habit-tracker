@@ -921,7 +921,11 @@ export function createSoapBubbleRenderer(
       if (before !== pressure.value) {
         host.style.setProperty('--soap-bubble-press', String(Math.max(0, pressure.value)));
         dirtyFrame = true;
-        for (const [other, entry] of buttonSurfaces) if (other !== host) entry.invalidate();
+        if (Math.abs(before - pressure.value) > 0.004 || pressure.value === 0) {
+          for (const [other, entry] of buttonSurfaces) {
+            if (other !== host && entry.scope() === backdropElement) entry.invalidate();
+          }
+        }
       }
     }
     if (drifting) {
@@ -936,7 +940,9 @@ export function createSoapBubbleRenderer(
     }
     // Settled modes leave the outline where the last whole draw put it.
     // The first draw after the program links shades the whole canvas.
-    if (draw(drifting && !wobbling && !dirtyFrame)) dirtyFrame = false;
+    if ((drifting || wobbling || dirtyFrame || !painted) && draw(drifting && !wobbling && !dirtyFrame)) {
+      dirtyFrame = false;
+    }
     if (drifting || jiggling()) request();
     else last = 0;
   };
@@ -962,11 +968,19 @@ export function createSoapBubbleRenderer(
     dpr = Math.min(dpr, Math.sqrt(800_000 / (width * height)));
     const pixelWidth = Math.max(1, Math.round(width * dpr));
     const pixelHeight = Math.max(1, Math.round(height * dpr));
-    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
-    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+    const sizeChanged = canvas.width !== pixelWidth || canvas.height !== pixelHeight;
+    if (sizeChanged) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+      dirtyFrame = true;
+    }
     showCovered();
-    draw();
-    request();
+    if (!painted || sizeChanged) {
+      if (draw()) dirtyFrame = false;
+      request();
+    } else if (dirtyFrame) {
+      request();
+    }
   };
 
   const resizeObserver = new ResizeObserver(resize);
@@ -1035,7 +1049,9 @@ export function createSoapBubbleRenderer(
       choices = choicesOf(next);
       shadeColor = shadeColorOf(next);
       last = 0;
+      dirtyFrame = true;
       resize();
+      request();
     },
     setBackdrop(element) {
       if (element === backdropElement) return;

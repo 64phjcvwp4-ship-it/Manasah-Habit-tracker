@@ -1,7 +1,27 @@
-import { type RefObject } from 'react'
+import { memo, useEffect, useState, type RefObject } from 'react'
 import Crosshair from './Crosshair.jsx'
 
-export function CrosshairOverlay({ containerRef }: { containerRef: RefObject<HTMLDivElement | null> }) {
+export const CrosshairOverlay = memo(function CrosshairOverlay({
+  containerRef,
+}: {
+  containerRef: RefObject<HTMLDivElement | null>
+}) {
+  const [hasFinePointer, setHasFinePointer] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
+    return !window.matchMedia('(pointer: coarse) and (hover: none)').matches
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(pointer: coarse) and (hover: none)')
+    const sync = () => setHasFinePointer(!mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+
+  if (!hasFinePointer) return null
+
   return (
     <Crosshair
       containerRef={containerRef as unknown as null}
@@ -18,4 +38,4 @@ export function CrosshairOverlay({ containerRef }: { containerRef: RefObject<HTM
       style={{ position: 'fixed', zIndex: 40 }}
     />
   )
-}
+})

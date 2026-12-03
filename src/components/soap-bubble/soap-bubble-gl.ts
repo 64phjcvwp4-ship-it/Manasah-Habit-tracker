@@ -305,7 +305,7 @@ const ownContexts =
 // released context until it is collected. Surfaces take at most 12 of those
 // still alive, leaving the page room for its own; any more share the one
 // context as everywhere else.
-const ownContextLimit = 12;
+const ownContextLimit = 3;
 const ownContextsInUse = new Map<HTMLCanvasElement, SoapBubbleContext>();
 let ownContextsAlive = 0;
 const ownContextCollected =

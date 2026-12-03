@@ -1,10 +1,13 @@
+import { memo } from 'react'
 import { ArrowRight, LogIn, Play, X } from 'lucide-react'
 import { PrismBackground } from './PrismBackground'
 import { MoxieLogo } from './MoxieLogo'
 import { MetallicLogo } from './MetallicLogo'
+import { OfflineIndicator } from './OfflineIndicator'
+import { PWAInstallButton } from './PWAInstallButton'
 import { SoapBubbleButton } from './soap-bubble'
 
-export function IntroPage({
+export const IntroPage = memo(function IntroPage({
   signingIn,
   authError,
   onClearError,
@@ -23,15 +26,18 @@ export function IntroPage({
 
       <header className="intro-topbar section">
         <MoxieLogo />
-        <SoapBubbleButton
-          className="sb-btn-sm"
-          tint="rgba(167, 139, 250, 0.16)"
-          onClick={onSignIn}
-          disabled={signingIn}
-        >
-          <LogIn size={15} />
-          <span>{signingIn ? 'Signing in…' : 'Sign in'}</span>
-        </SoapBubbleButton>
+        <div className="intro-topbar-actions">
+          <PWAInstallButton />
+          <SoapBubbleButton
+            className="sb-btn-sm"
+            tint="rgba(167, 139, 250, 0.16)"
+            onClick={onSignIn}
+            disabled={signingIn}
+          >
+            <LogIn size={15} />
+            <span>{signingIn ? 'Signing in…' : 'Sign in'}</span>
+          </SoapBubbleButton>
+        </div>
       </header>
 
       {authError && (
@@ -124,7 +130,10 @@ export function IntroPage({
       <footer className="intro-footer section">
         <MoxieLogo small />
         <p>Built for people who ship. © {new Date().getFullYear()} Maloxie</p>
+        <p className="intro-footer-credits">Components from React Drop and React Bits</p>
       </footer>
+
+      <OfflineIndicator />
 
       <style>{`
         .intro-shell {
@@ -139,9 +148,14 @@ export function IntroPage({
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 1.5rem;
+          gap: 1rem;
           padding-top: 1.25rem;
           padding-bottom: 1.25rem;
+        }
+        .intro-topbar-actions {
+          display: flex;
+          align-items: center;
+          gap: 0.6rem;
         }
         .intro-top-signin {
           display: inline-flex;
@@ -336,6 +350,12 @@ export function IntroPage({
           color: var(--muted);
           font-size: 0.84rem;
         }
+        .intro-footer-credits {
+          font-size: 0.74rem;
+          color: var(--muted);
+          opacity: 0.62;
+          letter-spacing: 0.01em;
+        }
         @media (max-width: 820px) {
           .intro-pillars {
             grid-template-columns: 1fr;
@@ -345,4 +365,4 @@ export function IntroPage({
       `}</style>
     </div>
   )
-}
+})

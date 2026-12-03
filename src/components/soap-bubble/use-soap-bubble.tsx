@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -121,9 +122,59 @@ export function SoapBubbleMaterial({
 }: SoapBubbleMaterialProps & { children?: ReactNode }) {
   const outer = useContext(MaterialContext);
   const [own] = splitMaterial(material);
-  return (
-    <MaterialContext.Provider value={{ ...outer, ...own }}>{children}</MaterialContext.Provider>
+  const merged = { ...outer, ...own };
+  const valueKey = JSON.stringify({
+    ...merged,
+    backdrop: merged.backdrop ? '__backdrop__' : null,
+  });
+  const value = useMemo(
+    () => merged,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [valueKey, merged.backdrop],
   );
+  return <MaterialContext.Provider value={value}>{children}</MaterialContext.Provider>;
+}
+
+const schemeListeners = new Set<() => void>();
+let sharedSchemeObserver: MutationObserver | null = null;
+let sharedSchemeMedia: MediaQueryList | null = null;
+
+function notifySchemeListeners() {
+  for (const listener of schemeListeners) listener();
+}
+
+function subscribeColorScheme(listener: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  if (!sharedSchemeMedia) {
+    sharedSchemeMedia = matchMedia('(prefers-color-scheme: dark)');
+  }
+  if (schemeListeners.size === 0) {
+    sharedSchemeObserver = new MutationObserver(notifySchemeListeners);
+    sharedSchemeObserver.observe(document.documentElement, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ['data-theme'],
+    });
+    sharedSchemeMedia.addEventListener('change', notifySchemeListeners);
+  }
+  schemeListeners.add(listener);
+  return () => {
+    schemeListeners.delete(listener);
+    if (schemeListeners.size === 0) {
+      sharedSchemeObserver?.disconnect();
+      sharedSchemeObserver = null;
+      sharedSchemeMedia?.removeEventListener('change', notifySchemeListeners);
+    }
+  };
+}
+
+function readHostColorScheme(host: HTMLElement | null): 'light' | 'dark' {
+  if (typeof window === 'undefined') return 'dark';
+  const query = sharedSchemeMedia ?? matchMedia('(prefers-color-scheme: dark)');
+  const theme =
+    host?.closest('[data-theme]')?.getAttribute('data-theme') ??
+    document.documentElement.getAttribute('data-theme');
+  return theme === 'dark' || (theme !== 'light' && query.matches) ? 'dark' : 'light';
 }
 
 /**
@@ -131,25 +182,14 @@ export function SoapBubbleMaterial({
  * switch set it) or else the system preference.
  */
 function useColorScheme(host: RefObject<HTMLElement | null>) {
-  const [scheme, setScheme] = useState<'light' | 'dark'>('light');
+  const [scheme, setScheme] = useState<'light' | 'dark'>(() => readHostColorScheme(host.current));
   useEffect(() => {
-    const query = matchMedia('(prefers-color-scheme: dark)');
     const read = () => {
-      const theme = host.current?.closest('[data-theme]')?.getAttribute('data-theme');
-      setScheme(theme === 'dark' || (theme !== 'light' && query.matches) ? 'dark' : 'light');
+      const next = readHostColorScheme(host.current);
+      setScheme(prev => (prev === next ? prev : next));
     };
     read();
-    const observer = new MutationObserver(read);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      subtree: true,
-      attributeFilter: ['data-theme'],
-    });
-    query.addEventListener('change', read);
-    return () => {
-      observer.disconnect();
-      query.removeEventListener('change', read);
-    };
+    return subscribeColorScheme(read);
   }, [host]);
   return scheme;
 }
@@ -270,11 +310,20 @@ export function useSoapBubble({
       (explicit !== 'dark' && !matchMedia('(prefers-color-scheme: dark)').matches);
     engine.current?.setLightTheme(light);
   }, [scheme, host]);
-  useLayoutEffect(() => engine.current?.update(latest.current), [key]);
+  const initialKeyRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (initialKeyRef.current === null) {
+      initialKeyRef.current = key;
+      return;
+    }
+    if (initialKeyRef.current === key) return;
+    initialKeyRef.current = key;
+    engine.current?.update(latest.current);
+  }, [key]);
   const backdropElement = backdrop && 'current' in backdrop ? backdrop.current : (backdrop ?? null);
   useEffect(() => {
     engine.current?.setBackdrop(backdropElement);
-  });
+  }, [backdropElement]);
 
   useEffect(() => {
     if (!interactive) return;

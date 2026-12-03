@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import {
   Area,
   AreaChart,
@@ -34,7 +34,7 @@ function formatMonthDay(d: Date): string {
   return `${MONTH_SHORT[d.getMonth()]} ${d.getDate()}`
 }
 
-export function WeeklyCompletionSection({
+export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
   habits,
   onAddFirstHabit,
 }: {
@@ -436,4 +436,4 @@ export function WeeklyCompletionSection({
       `}</style>
     </div>
   )
-}
+})

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { memo, useState, useRef, useEffect } from 'react'
 import { generateHabitCoachReply } from '../lib/habitCoach'
 import type { Habit } from '../lib/habits'
 import { useAuth } from '../contexts/AuthContext'
@@ -46,7 +46,7 @@ function loadChatHistory(storageKey: string): ChatMessage[] {
   return [WELCOME_MESSAGE]
 }
 
-export function CrystalBall({
+export const CrystalBall = memo(function CrystalBall({
   open,
   onClose,
   onOpen,
@@ -130,6 +130,7 @@ export function CrystalBall({
             interactive
             clickPulse
             intro
+            maxDevicePixelRatio={1.5}
             style={undefined}
           />
         </div>
@@ -361,4 +362,4 @@ export function CrystalBall({
       `}</style>
     </div>
   )
-}
+})

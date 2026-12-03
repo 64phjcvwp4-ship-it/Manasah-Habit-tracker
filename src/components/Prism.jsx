@@ -65,7 +65,7 @@ void main() {
   vec3 axis = uRay[2];
   float z = 5.0;
   vec4 o = vec4(0.0);
-  for (int i = 0; i < 100; i++) {
+  for (int i = 0; i < 56; i++) {
     vec3 p = origin + axis * z;
     float d = 0.1 + 0.2 * abs(pyramid(p + vec3(0.0, uCenterShift, 0.0)));
     z -= d;
@@ -74,7 +74,7 @@ void main() {
     if (uUsePalette == 1) band.rgb = texture(uPalette, vec2(phase * 0.15915494309189535, 0.5)).rgb * 2.0;
     o += band / d;
   }
-  vec4 raw = o * o * uGlow / 1e5;
+  vec4 raw = (o * 1.336) * (o * 1.336) * uGlow / 1e5;
   vec4 e = exp(2.0 * raw);
   vec4 mapped = (e - 1.0) / (e + 1.0);
   vec2 seed = gl_FragCoord.xy + vec2(uTime);
@@ -300,13 +300,21 @@ const Prism = ({
       return tilt;
     };
 
+    const hueMatrix = new Float32Array(9);
+    let hueKey = Number.NaN;
     const draw = () => {
       const s = settingsRef.current;
       syncPalette(s.colors);
       const half = s.baseWidth * 0.5;
       const ignite = introClock * introClock * (3 - 2 * introClock);
-      const c = Math.cos(s.hueShift);
-      const sn = Math.sin(s.hueShift);
+      if (s.hueShift !== hueKey) {
+        hueKey = s.hueShift;
+        const c = Math.cos(s.hueShift);
+        const sn = Math.sin(s.hueShift);
+        for (let i = 0; i < 9; i++) {
+          hueMatrix[i] = HUE_W[i] + HUE_U[i] * c + HUE_V[i] * sn;
+        }
+      }
       gl.bindVertexArray(vao);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(shader.program);
@@ -327,11 +335,7 @@ const Prism = ({
       gl.uniform1f(u.uTime, time);
       gl.uniform1f(u.uNoise, s.noise);
       gl.uniform1f(u.uSaturation, s.saturation);
-      gl.uniformMatrix3fv(
-        u.uHue,
-        false,
-        HUE_W.map((w, i) => w + HUE_U[i] * c + HUE_V[i] * sn)
-      );
+      gl.uniformMatrix3fv(u.uHue, false, hueMatrix);
       gl.uniform1i(u.uUseHue, Math.abs(s.hueShift) > 0.0001 ? 1 : 0);
       gl.uniform1f(u.uLight, s.lightMode ? 1 : 0);
       gl.uniform1f(u.uNeutral, neutral);
@@ -349,10 +353,15 @@ const Prism = ({
       wake();
     };
 
+    const MIN_FRAME_MS = 28;
     const frame = now => {
       raf = 0;
       if (!visible || document.hidden) return;
       const s = settingsRef.current;
+      if (last && now - last < MIN_FRAME_MS && introClock >= 1 && !pointer.inside) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       if (Math.round(view.width * Math.min(s.dpr || window.devicePixelRatio || 1, 2) * s.resolution) !== canvas.width) {
         resize();
         return;
@@ -383,17 +392,19 @@ const Prism = ({
     }
 
     const onPointerMove = event => {
+      const s = settingsRef.current;
+      if (!s.interactive && s.animationType !== 'hover') return;
       const rect = container.getBoundingClientRect();
       const x = ((event.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
       const y = ((event.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
       pointer.inside = Math.abs(x) <= 1 && Math.abs(y) <= 1;
       pointer.x = clamp(x, -1, 1);
       pointer.y = clamp(y, -1, 1);
-      const s = settingsRef.current;
-      if (s.interactive || s.animationType === 'hover') wake();
+      wake();
     };
 
     const onPointerLeave = () => {
+      if (!pointer.inside) return;
       pointer.inside = false;
       wake();
     };
@@ -438,7 +449,7 @@ const Prism = ({
 
   useEffect(() => {
     wakeRef.current?.();
-  });
+  }, [animationType, timeScale, height, baseWidth, scale, hueShift, colorFrequency, glow, saturation, noise, lightMode]);
 
   return (
     <div ref={containerRef} className={`prism${className ? ` ${className}` : ''}`} style={style} {...rest}>

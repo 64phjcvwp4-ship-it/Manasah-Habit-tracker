@@ -1,4 +1,4 @@
-import { BellRing, Check, X } from 'lucide-react'
+import { BellRing, Check, Timer, X } from 'lucide-react'
 import type { ReminderAlert } from '../hooks/useHabitReminders'
 import { SoapBubbleButton } from './soap-bubble'
 
@@ -14,51 +14,64 @@ export function ReminderToast({
   if (alerts.length === 0) return null
 
   return (
-    <div className="reminder-toast-stack" role="region" aria-label="Habit reminders">
-      {alerts.map(alert => (
-        <div
-          key={alert.key}
-          className="reminder-toast glass"
-          style={{ '--toast-accent': alert.color } as React.CSSProperties}
-          role="status"
-          aria-live="polite"
-        >
-          <div className="reminder-toast-icon" aria-hidden="true">
-            <BellRing size={16} />
-          </div>
-          <div className="reminder-toast-body">
-            <div className="reminder-toast-meta">
-              <span>{alert.isTest ? 'Reminder preview' : `Reminder · ${alert.reminderLabel}`}</span>
-              <span aria-hidden="true">·</span>
-              <span>{alert.category}</span>
+    <div className="reminder-toast-stack" role="region" aria-label="Habit reminders and timer alerts">
+      {alerts.map(alert => {
+        const isTimer = alert.kind === 'timer'
+        return (
+          <div
+            key={alert.key}
+            className="reminder-toast glass"
+            style={{ '--toast-accent': alert.color } as React.CSSProperties}
+            role="status"
+            aria-live="polite"
+          >
+            <div className="reminder-toast-icon" aria-hidden="true">
+              {isTimer ? <Timer size={16} /> : <BellRing size={16} />}
             </div>
-            <strong>{alert.habitName}</strong>
-            <span className="reminder-toast-sub">
-              {alert.streak > 0 ? `${alert.streak}-day streak active` : 'Ready to build consistency today'}
-            </span>
-          </div>
-          <div className="reminder-toast-actions">
-            {!alert.isTest && alert.habitId && (
-              <SoapBubbleButton
-                className="sb-btn-xs"
-                tint="rgba(167, 139, 250, 0.3)"
-                onClick={() => onComplete(alert.habitId, alert.key)}
+            <div className="reminder-toast-body">
+              <div className="reminder-toast-meta">
+                <span>
+                  {alert.isTest
+                    ? 'Notification preview'
+                    : isTimer
+                      ? `Timer complete · ${alert.reminderLabel}`
+                      : `Reminder · ${alert.reminderLabel}`}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{alert.category}</span>
+              </div>
+              <strong>{alert.habitName}</strong>
+              <span className="reminder-toast-sub">
+                {isTimer
+                  ? 'Session finished — tap Done to log today'
+                  : alert.streak > 0
+                    ? `${alert.streak}-day streak active`
+                    : 'Ready to build consistency today'}
+              </span>
+            </div>
+            <div className="reminder-toast-actions">
+              {!alert.isTest && alert.habitId && (
+                <SoapBubbleButton
+                  className="sb-btn-xs"
+                  tint="rgba(167, 139, 250, 0.3)"
+                  onClick={() => onComplete(alert.habitId, alert.key)}
+                >
+                  <Check size={14} />
+                  Done
+                </SoapBubbleButton>
+              )}
+              <button
+                type="button"
+                className="reminder-dismiss-btn"
+                onClick={() => onDismiss(alert.key)}
+                aria-label={`Dismiss alert for ${alert.habitName}`}
               >
-                <Check size={14} />
-                Done
-              </SoapBubbleButton>
-            )}
-            <button
-              type="button"
-              className="reminder-dismiss-btn"
-              onClick={() => onDismiss(alert.key)}
-              aria-label={`Dismiss reminder for ${alert.habitName}`}
-            >
-              <X size={15} />
-            </button>
+                <X size={15} />
+              </button>
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
 
       <style>{`
         .reminder-toast-stack {

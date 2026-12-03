@@ -133,7 +133,11 @@ const GradualBlur = ({
     const element = scroller instanceof Element ? scroller : null;
     const start = edge === 'top' || edge === 'left';
 
+    let scrollRaf = 0;
+    let lastReveal = '';
+
     const update = () => {
+      scrollRaf = 0;
       const page = document.documentElement;
       const offset = element
         ? vertical
@@ -152,21 +156,30 @@ const GradualBlur = ({
       const box = root.getBoundingClientRect();
       const reach = Math.max(vertical ? box.height : box.width, 1);
       const room = start ? offset : limit - offset;
-      root.style.setProperty('--gradual-blur-reveal', clamp01(room / reach).toFixed(3));
+      const nextReveal = clamp01(room / reach).toFixed(2);
+      if (nextReveal !== lastReveal) {
+        lastReveal = nextReveal;
+        root.style.setProperty('--gradual-blur-reveal', nextReveal);
+      }
+    };
+
+    const scheduleUpdate = () => {
+      if (!scrollRaf) scrollRaf = requestAnimationFrame(update);
     };
 
     update();
     const source = element ?? window;
-    source.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    const observer = element && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    source.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
+    const observer = element && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleUpdate) : null;
     if (observer && element) {
       observer.observe(element);
       if (element.firstElementChild) observer.observe(element.firstElementChild);
     }
     return () => {
-      source.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
+      cancelAnimationFrame(scrollRaf);
+      source.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
       observer?.disconnect();
     };
   }, [autoHide, container, target, edge, vertical]);

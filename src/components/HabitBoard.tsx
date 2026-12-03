@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import {
   Bell,
   BellOff,
@@ -12,40 +12,56 @@ import {
   ShieldCheck,
   Snowflake,
   Tag,
+  Timer,
   Trash2,
   X,
 } from 'lucide-react'
 import { VALIDATION_LIMITS } from '../firebase'
+import { formatTimerClock, type ActiveHabitTimer } from '../hooks/useHabitTimer'
 import {
   formatReminderTime,
+  formatWeeklyTargetLabel,
+  getHabitCompletedInWeek,
+  getHabitWeeklyTarget,
   HABIT_CATEGORIES,
   HABIT_PALETTE,
+  WEEKLY_TARGET_OPTIONS,
   type Habit,
   type HabitCategory,
 } from '../lib/habits'
 import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
 
-export function HabitBoard({
+export const HabitBoard = memo(function HabitBoard({
   habits,
+  activeTimer,
   onToggle,
   onUseToken,
   onAddNote,
   onAddTag,
   onRemoveTag,
   onSetReminder,
+  onStartTimer,
   onEdit,
   onDelete,
 }: {
   habits: Habit[]
+  activeTimer?: ActiveHabitTimer | null
   onToggle: (id: string) => void
   onUseToken: (id: string) => void
   onAddNote: (id: string, note: string) => void
   onAddTag: (id: string, tag: string) => void
   onRemoveTag: (id: string, tag: string) => void
   onSetReminder?: (id: string, reminderTime: string) => void
+  onStartTimer?: (habit: Habit, minutes: number) => void
   onEdit?: (
     id: string,
-    updates: { name: string; category: HabitCategory; color: string; reminderTime?: string }
+    updates: {
+      name: string
+      category: HabitCategory
+      color: string
+      reminderTime?: string
+      targetDaysPerWeek?: number
+    }
   ) => void
   onDelete?: (id: string) => void
 }) {
@@ -59,13 +75,15 @@ export function HabitBoard({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [reminderPickerId, setReminderPickerId] = useState<string | null>(null)
   const [reminderDraft, setReminderDraft] = useState<string>('09:00')
+  const [timerPickerId, setTimerPickerId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState<{
     name: string
     category: HabitCategory
     color: string
     reminderTime: string
-  }>({ name: '', category: 'Focus', color: HABIT_PALETTE[0], reminderTime: '' })
+    targetDaysPerWeek: number
+  }>({ name: '', category: 'Focus', color: HABIT_PALETTE[0], reminderTime: '', targetDaysPerWeek: 7 })
 
   const categories = useMemo(() => {
     const present = new Set(habits.map(h => h.category || 'Other'))
@@ -152,6 +170,7 @@ export function HabitBoard({
       category: h.category,
       color: h.color,
       reminderTime: h.reminderTime ?? '',
+      targetDaysPerWeek: getHabitWeeklyTarget(h),
     })
   }
 
@@ -163,12 +182,18 @@ export function HabitBoard({
   }
 
   const openReminderPicker = (h: Habit) => {
+    setTimerPickerId(null)
     if (reminderPickerId === h.id) {
       setReminderPickerId(null)
       return
     }
     setReminderDraft(h.reminderTime || '09:00')
     setReminderPickerId(h.id)
+  }
+
+  const openTimerPicker = (h: Habit) => {
+    setReminderPickerId(null)
+    setTimerPickerId(prev => (prev === h.id ? null : h.id))
   }
 
   const handleReminderSubmit = (e: React.FormEvent, id: string) => {
@@ -185,10 +210,16 @@ export function HabitBoard({
     const habitTags = h.tags ?? []
     const isEditing = editingId === h.id
     const isPickingReminder = reminderPickerId === h.id
+    const isPickingTimer = timerPickerId === h.id
+    const isTimerForHabit = activeTimer?.habitId === h.id
     const reminderLabel = formatReminderTime(h.reminderTime)
     const showAllNotes = Boolean(expandedNotes[h.id])
     const visibleNotes = showAllNotes ? h.notes : h.notes.slice(-2)
     const hiddenCount = h.notes.length - visibleNotes.length
+    const weeklyTarget = getHabitWeeklyTarget(h)
+    const completedThisWeek = getHabitCompletedInWeek(h)
+    const scheduleLabel = formatWeeklyTargetLabel(weeklyTarget)
+    const weeklyGoalMet = completedThisWeek >= weeklyTarget
 
     return (
       <div
@@ -230,6 +261,19 @@ export function HabitBoard({
               {HABIT_CATEGORIES.map(cat => (
                 <option key={cat} value={cat}>
                   {cat}
+                </option>
+              ))}
+            </select>
+            <select
+              value={editDraft.targetDaysPerWeek}
+              onChange={e =>
+                setEditDraft(prev => ({ ...prev, targetDaysPerWeek: Number(e.target.value) || 7 }))
+              }
+              aria-label="Edit weekly schedule goal"
+            >
+              {WEEKLY_TARGET_OPTIONS.map(opt => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
                 </option>
               ))}
             </select>
@@ -301,7 +345,12 @@ export function HabitBoard({
           >
             <div className="habit-top">
               <div className="habit-title-wrap">
-                <span className="habit-category">{h.category || 'Other'}</span>
+                <div className="habit-eyebrow-row">
+                  <span className="habit-category">{h.category || 'Other'}</span>
+                  <span className={`habit-schedule-pill ${weeklyGoalMet ? 'met' : ''}`}>
+                    {scheduleLabel} · {completedThisWeek}/{weeklyTarget}
+                  </span>
+                </div>
                 <span className="habit-name">{h.name}</span>
               </div>
               <span className={`check ${h.completedToday ? 'on' : ''}`}>
@@ -353,6 +402,26 @@ export function HabitBoard({
               >
                 <Snowflake size={13} />
                 <span>Use Token</span>
+              </SoapBubbleButton>
+            )}
+
+            {onStartTimer && !isEditing && (
+              <SoapBubbleButton
+                className="sb-btn-xs"
+                radius={9}
+                tint={isTimerForHabit ? 'rgba(52, 211, 153, 0.28)' : 'rgba(255, 255, 255, 0.05)'}
+                oilOpacity={isTimerForHabit ? 0.8 : 0.45}
+                style={{
+                  color: isTimerForHabit ? '#a7f3d0' : 'var(--muted)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+                onClick={() => openTimerPicker(h)}
+                aria-expanded={isPickingTimer}
+                aria-label={`Start focus timer for ${h.name}`}
+                title="Start focus timer with completion alert"
+              >
+                <Timer size={12} />
+                <span>{isTimerForHabit && activeTimer ? formatTimerClock(activeTimer.remainingSec) : 'Timer'}</span>
               </SoapBubbleButton>
             )}
 
@@ -477,6 +546,37 @@ export function HabitBoard({
               <X size={13} />
             </SoapBubbleIconButton>
           </form>
+        )}
+
+        {onStartTimer && isPickingTimer && (
+          <div className="reminder-picker-row" role="group" aria-label={`Focus timer durations for ${h.name}`}>
+            <span className="reminder-picker-label">Focus for</span>
+            {[5, 15, 25, 45].map(mins => (
+              <SoapBubbleButton
+                key={mins}
+                className="sb-btn-xs"
+                radius={8}
+                tint="rgba(167, 139, 250, 0.24)"
+                onClick={() => {
+                  onStartTimer(h, mins)
+                  setTimerPickerId(null)
+                }}
+              >
+                {mins}m
+              </SoapBubbleButton>
+            ))}
+            <SoapBubbleIconButton
+              className="sb-icon-sm"
+              radius={8}
+              tint="rgba(255, 255, 255, 0.06)"
+              oilOpacity={0.4}
+              style={{ color: 'var(--muted)', marginLeft: 'auto' }}
+              onClick={() => setTimerPickerId(null)}
+              aria-label="Close timer picker"
+            >
+              <X size={13} />
+            </SoapBubbleIconButton>
+          </div>
         )}
 
         <div className="habit-tags-section">
@@ -846,7 +946,9 @@ export function HabitBoard({
           border-radius: 18px;
           background: rgba(18, 15, 28, 0.72);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          backdrop-filter: blur(12px);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          contain: layout style;
           transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
           color: inherit;
           overflow: visible;
@@ -953,12 +1055,34 @@ export function HabitBoard({
           gap: 0.25rem;
           min-width: 0;
         }
+        .habit-eyebrow-row {
+          display: flex;
+          align-items: center;
+          gap: 0.45rem;
+          flex-wrap: wrap;
+        }
         .habit-category {
           font-size: 0.68rem;
           text-transform: uppercase;
           letter-spacing: 0.06em;
           color: var(--muted);
           opacity: 0.85;
+        }
+        .habit-schedule-pill {
+          font-size: 0.66rem;
+          font-weight: 600;
+          letter-spacing: 0.02em;
+          padding: 0.1rem 0.42rem;
+          border-radius: 6px;
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          color: var(--muted);
+          font-variant-numeric: tabular-nums;
+        }
+        .habit-schedule-pill.met {
+          background: rgba(52, 211, 153, 0.14);
+          border-color: rgba(52, 211, 153, 0.34);
+          color: #6ee7b7;
         }
         .habit-name {
           font-weight: 600;
@@ -1012,11 +1136,13 @@ export function HabitBoard({
           gap: 0.6rem;
           padding: 0.65rem 1.25rem;
           border-top: 1px solid rgba(255, 255, 255, 0.07);
+          flex-wrap: wrap;
         }
         .habit-row-actions {
           display: inline-flex;
           align-items: center;
           gap: 0.35rem;
+          flex-wrap: wrap;
         }
         .edit-habit-btn,
         .delete-habit-btn {
@@ -1458,4 +1584,4 @@ export function HabitBoard({
       `}</style>
     </div>
   )
-}
+})

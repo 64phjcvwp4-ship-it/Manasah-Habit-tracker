@@ -22,9 +22,12 @@ import {
   normalizeReminderTime,
   normalizeTag,
   rolloverHabitToToday,
+  sanitizeCompletedDates,
   sanitizeHabit,
   sanitizeTags,
+  sanitizeWeeklyTarget,
   saveLocalHabits,
+  toggleDateInCompletedDates,
   type Habit,
   type HabitCategory,
 } from '../lib/habits'
@@ -33,6 +36,50 @@ interface FirestoreHabitDoc extends Partial<Habit> {
   ownerId?: string
   createdAt?: Timestamp | null
   updatedAt?: Timestamp | null
+}
+
+type ExtendedHabitMeta = {
+  targetDaysPerWeek?: number
+  completedDates?: string[]
+}
+
+function loadExtendedMeta(uid: string): Record<string, ExtendedHabitMeta> {
+  try {
+    const raw = localStorage.getItem(`maloxie-habit-ext-${uid}`)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as unknown
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, ExtendedHabitMeta>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveExtendedMeta(uid: string, map: Record<string, ExtendedHabitMeta>) {
+  try {
+    localStorage.setItem(`maloxie-habit-ext-${uid}`, JSON.stringify(map))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function patchExtendedMeta(uid: string, habitId: string, patch: ExtendedHabitMeta) {
+  const existing = loadExtendedMeta(uid)
+  existing[habitId] = {
+    ...existing[habitId],
+    ...patch,
+  }
+  saveExtendedMeta(uid, existing)
+}
+
+function isPermissionDeniedError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err)
+  const code =
+    err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : ''
+  return (
+    code.includes('permission-denied') ||
+    msg.includes('permission-denied') ||
+    msg.includes('Missing or insufficient permissions')
+  )
 }
 
 export function useHabits() {
@@ -109,26 +156,43 @@ export function useHabits() {
         for (let i = 0; i < initialHabits.length; i++) {
           const sanitized = sanitizeHabit(initialHabits[i], i, todayKey)
           const docPath = `${habitsPath}/${sanitized.id}`
+          const basePayload = {
+            ownerId: uid,
+            name: sanitized.name,
+            category: sanitized.category,
+            streak: sanitized.streak,
+            streakFreeze: Math.min(VALIDATION_LIMITS.MAX_CREATE_FREEZE_TOKENS, sanitized.streakFreeze),
+            frozenToday: Boolean(sanitized.frozenToday),
+            completedToday: Boolean(sanitized.completedToday),
+            history: sanitized.history,
+            notes: sanitized.notes,
+            tags: sanitized.tags,
+            lastActiveDate: sanitized.lastActiveDate,
+            reminderTime: sanitized.reminderTime ?? '',
+            color: sanitized.color,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }
+          patchExtendedMeta(uid, sanitized.id, {
+            targetDaysPerWeek: sanitized.targetDaysPerWeek,
+            completedDates: sanitized.completedDates,
+          })
           try {
             await setDoc(doc(db, 'users', uid, 'habits', sanitized.id), {
-              ownerId: uid,
-              name: sanitized.name,
-              category: sanitized.category,
-              streak: sanitized.streak,
-              streakFreeze: Math.min(VALIDATION_LIMITS.MAX_CREATE_FREEZE_TOKENS, sanitized.streakFreeze),
-              frozenToday: Boolean(sanitized.frozenToday),
-              completedToday: Boolean(sanitized.completedToday),
-              history: sanitized.history,
-              notes: sanitized.notes,
-              tags: sanitized.tags,
-              lastActiveDate: sanitized.lastActiveDate,
-              reminderTime: sanitized.reminderTime ?? '',
-              color: sanitized.color,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
+              ...basePayload,
+              targetDaysPerWeek: sanitizeWeeklyTarget(sanitized.targetDaysPerWeek),
+              completedDates: sanitizeCompletedDates(sanitized.completedDates),
             })
           } catch (err) {
-            handleFirestoreError(err, OperationType.CREATE, docPath)
+            if (isPermissionDeniedError(err)) {
+              try {
+                await setDoc(doc(db, 'users', uid, 'habits', sanitized.id), basePayload)
+              } catch (fallbackErr) {
+                handleFirestoreError(fallbackErr, OperationType.CREATE, docPath)
+              }
+            } else {
+              handleFirestoreError(err, OperationType.CREATE, docPath)
+            }
           }
         }
       } catch (err) {
@@ -144,14 +208,34 @@ export function useHabits() {
       habitsQuery,
       snapshot => {
         if (!active) return
+        const extMetaMap = loadExtendedMeta(uid)
         const rows = snapshot.docs.map((d, idx) => {
           const data = d.data() as FirestoreHabitDoc
+          const localExt = extMetaMap[d.id]
           const createdMs =
             data.createdAt && typeof data.createdAt.toMillis === 'function'
               ? data.createdAt.toMillis()
               : Number.MAX_SAFE_INTEGER
 
-          const base = sanitizeHabit({ ...data, id: d.id, name: data.name || 'Habit' }, idx, todayKey)
+          const mergedCompletedDates = Array.isArray(data.completedDates)
+            ? data.completedDates
+            : localExt?.completedDates
+          const mergedTargetDaysPerWeek =
+            typeof data.targetDaysPerWeek === 'number'
+              ? data.targetDaysPerWeek
+              : localExt?.targetDaysPerWeek
+
+          const base = sanitizeHabit(
+            {
+              ...data,
+              id: d.id,
+              name: data.name || 'Habit',
+              completedDates: mergedCompletedDates,
+              targetDaysPerWeek: mergedTargetDaysPerWeek,
+            },
+            idx,
+            todayKey
+          )
           const hasStoredDate =
             typeof data.lastActiveDate === 'string' &&
             VALIDATION_LIMITS.DATE_KEY_PATTERN.test(data.lastActiveDate)
@@ -221,6 +305,7 @@ export function useHabits() {
       const nextStreak = next ? target.streak + 1 : Math.max(0, target.streak - 1)
       const history = [...target.history]
       history[6] = next
+      const nextCompletedDates = toggleDateInCompletedDates(target.completedDates, todayKey, next)
 
       const updatedHabit: Habit = {
         ...target,
@@ -228,25 +313,47 @@ export function useHabits() {
         frozenToday: next ? false : Boolean(target.frozenToday),
         streak: nextStreak,
         history,
+        completedDates: nextCompletedDates,
       }
 
       if (isCloudMode && user) {
         const path = `users/${user.uid}/habits/${id}`
+        patchExtendedMeta(user.uid, id, {
+          targetDaysPerWeek: updatedHabit.targetDaysPerWeek,
+          completedDates: nextCompletedDates,
+        })
+        const baseUpdate = {
+          completedToday: updatedHabit.completedToday,
+          frozenToday: updatedHabit.frozenToday,
+          streak: updatedHabit.streak,
+          history: updatedHabit.history,
+          updatedAt: serverTimestamp(),
+        }
         try {
           await updateDoc(doc(db, 'users', user.uid, 'habits', id), {
-            completedToday: updatedHabit.completedToday,
-            frozenToday: updatedHabit.frozenToday,
-            streak: updatedHabit.streak,
-            history: updatedHabit.history,
-            updatedAt: serverTimestamp(),
+            ...baseUpdate,
+            completedDates: nextCompletedDates,
           })
         } catch (err) {
-          try {
-            handleFirestoreError(err, OperationType.UPDATE, path)
-          } catch (wrapped) {
-            setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)))
+          if (isPermissionDeniedError(err)) {
+            try {
+              await updateDoc(doc(db, 'users', user.uid, 'habits', id), baseUpdate)
+            } catch (fallbackErr) {
+              try {
+                handleFirestoreError(fallbackErr, OperationType.UPDATE, path)
+              } catch (wrapped) {
+                setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)))
+              }
+              return null
+            }
+          } else {
+            try {
+              handleFirestoreError(err, OperationType.UPDATE, path)
+            } catch (wrapped) {
+              setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)))
+            }
+            return null
           }
-          return null
         }
       } else {
         setLocalHabits(prev => prev.map(h => (h.id === id ? updatedHabit : h)))
@@ -254,7 +361,7 @@ export function useHabits() {
 
       return updatedHabit
     },
-    [habits, isCloudMode, user]
+    [habits, isCloudMode, todayKey, user]
   )
 
   const useStreakFreeze = useCallback(
@@ -422,7 +529,13 @@ export function useHabits() {
   const editHabit = useCallback(
     async (
       id: string,
-      updates: { name: string; category: HabitCategory; color: string; reminderTime?: string }
+      updates: {
+        name: string
+        category: HabitCategory
+        color: string
+        reminderTime?: string
+        targetDaysPerWeek?: number
+      }
     ) => {
       const safeName = updates.name.trim().slice(0, VALIDATION_LIMITS.MAX_HABIT_NAME_LENGTH)
       if (!safeName) return
@@ -432,22 +545,43 @@ export function useHabits() {
         : HABIT_PALETTE[0]
       const hasReminderUpdate = updates.reminderTime !== undefined
       const safeReminder = hasReminderUpdate ? normalizeReminderTime(updates.reminderTime) : undefined
+      const hasTargetUpdate = updates.targetDaysPerWeek !== undefined
+      const safeTarget = hasTargetUpdate ? sanitizeWeeklyTarget(updates.targetDaysPerWeek) : undefined
 
       if (isCloudMode && user) {
         const path = `users/${user.uid}/habits/${id}`
+        if (safeTarget !== undefined) {
+          patchExtendedMeta(user.uid, id, { targetDaysPerWeek: safeTarget })
+        }
+        const baseUpdate = {
+          name: safeName,
+          category: safeCategory,
+          color: safeColor,
+          ...(hasReminderUpdate ? { reminderTime: safeReminder } : {}),
+          updatedAt: serverTimestamp(),
+        }
         try {
           await updateDoc(doc(db, 'users', user.uid, 'habits', id), {
-            name: safeName,
-            category: safeCategory,
-            color: safeColor,
-            ...(hasReminderUpdate ? { reminderTime: safeReminder } : {}),
-            updatedAt: serverTimestamp(),
+            ...baseUpdate,
+            ...(hasTargetUpdate ? { targetDaysPerWeek: safeTarget } : {}),
           })
         } catch (err) {
-          try {
-            handleFirestoreError(err, OperationType.UPDATE, path)
-          } catch (wrapped) {
-            setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)))
+          if (isPermissionDeniedError(err)) {
+            try {
+              await updateDoc(doc(db, 'users', user.uid, 'habits', id), baseUpdate)
+            } catch (fallbackErr) {
+              try {
+                handleFirestoreError(fallbackErr, OperationType.UPDATE, path)
+              } catch (wrapped) {
+                setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)))
+              }
+            }
+          } else {
+            try {
+              handleFirestoreError(err, OperationType.UPDATE, path)
+            } catch (wrapped) {
+              setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)))
+            }
           }
         }
       } else {
@@ -460,6 +594,7 @@ export function useHabits() {
                   category: safeCategory,
                   color: safeColor,
                   ...(hasReminderUpdate ? { reminderTime: safeReminder } : {}),
+                  ...(hasTargetUpdate ? { targetDaysPerWeek: safeTarget } : {}),
                 }
               : h
           )
@@ -474,7 +609,8 @@ export function useHabits() {
       name: string,
       category: HabitCategory,
       initialTags: string[] = [],
-      reminderTime: string = ''
+      reminderTime: string = '',
+      targetDaysPerWeek: number = VALIDATION_LIMITS.MAX_WEEKLY_TARGET
     ) => {
       const trimmed = name.trim().slice(0, VALIDATION_LIMITS.MAX_HABIT_NAME_LENGTH)
       if (!trimmed) return
@@ -484,6 +620,7 @@ export function useHabits() {
       const cleanTags = sanitizeTags(initialTags)
       const activeDate = getTodayDateKey()
       const safeReminder = normalizeReminderTime(reminderTime)
+      const safeTarget = sanitizeWeeklyTarget(targetDaysPerWeek)
       const newHabit: Habit = {
         id,
         name: trimmed,
@@ -493,6 +630,8 @@ export function useHabits() {
         frozenToday: false,
         completedToday: false,
         history: [false, false, false, false, false, false, false],
+        completedDates: [],
+        targetDaysPerWeek: safeTarget,
         notes: [],
         tags: cleanTags,
         lastActiveDate: activeDate,
@@ -502,29 +641,50 @@ export function useHabits() {
 
       if (isCloudMode && user) {
         const path = `users/${user.uid}/habits/${id}`
+        patchExtendedMeta(user.uid, id, {
+          targetDaysPerWeek: safeTarget,
+          completedDates: [],
+        })
+        const baseDoc = {
+          ownerId: user.uid,
+          name: newHabit.name,
+          category: newHabit.category,
+          streak: newHabit.streak,
+          streakFreeze: newHabit.streakFreeze,
+          frozenToday: false,
+          completedToday: false,
+          history: newHabit.history,
+          notes: [],
+          tags: newHabit.tags,
+          lastActiveDate: newHabit.lastActiveDate,
+          reminderTime: safeReminder,
+          color: newHabit.color,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }
         try {
           await setDoc(doc(db, 'users', user.uid, 'habits', id), {
-            ownerId: user.uid,
-            name: newHabit.name,
-            category: newHabit.category,
-            streak: newHabit.streak,
-            streakFreeze: newHabit.streakFreeze,
-            frozenToday: false,
-            completedToday: false,
-            history: newHabit.history,
-            notes: [],
-            tags: newHabit.tags,
-            lastActiveDate: newHabit.lastActiveDate,
-            reminderTime: safeReminder,
-            color: newHabit.color,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
+            ...baseDoc,
+            targetDaysPerWeek: safeTarget,
+            completedDates: [],
           })
         } catch (err) {
-          try {
-            handleFirestoreError(err, OperationType.CREATE, path)
-          } catch (wrapped) {
-            setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)))
+          if (isPermissionDeniedError(err)) {
+            try {
+              await setDoc(doc(db, 'users', user.uid, 'habits', id), baseDoc)
+            } catch (fallbackErr) {
+              try {
+                handleFirestoreError(fallbackErr, OperationType.CREATE, path)
+              } catch (wrapped) {
+                setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)))
+              }
+            }
+          } else {
+            try {
+              handleFirestoreError(err, OperationType.CREATE, path)
+            } catch (wrapped) {
+              setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)))
+            }
           }
         }
       } else {
@@ -538,6 +698,11 @@ export function useHabits() {
     async (id: string) => {
       if (isCloudMode && user) {
         const path = `users/${user.uid}/habits/${id}`
+        const extMap = loadExtendedMeta(user.uid)
+        if (id in extMap) {
+          delete extMap[id]
+          saveExtendedMeta(user.uid, extMap)
+        }
         try {
           await deleteDoc(doc(db, 'users', user.uid, 'habits', id))
         } catch (err) {

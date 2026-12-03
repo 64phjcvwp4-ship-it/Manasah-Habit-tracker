@@ -1,8 +1,12 @@
+import { memo } from 'react'
 import Prism from './Prism.jsx'
 
-export function PrismBackground() {
+const isCoarsePointer =
+  typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+
+export const PrismBackground = memo(function PrismBackground() {
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', transform: 'translateZ(0)' }}>
       <Prism
         animationType="rotate"
         timeScale={0.5}
@@ -16,15 +20,15 @@ export function PrismBackground() {
         saturation={1.5}
         noise={0}
         offset={undefined}
-        interactive
+        interactive={!isCoarsePointer}
         hoverStrength={2}
         inertia={0.05}
         intro
-        resolution={0.5}
+        resolution={0.35}
         lightMode={false}
-        dpr={undefined}
+        dpr={1}
         style={undefined}
       />
     </div>
   )
-}
+})

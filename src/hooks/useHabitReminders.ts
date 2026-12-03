@@ -1,7 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatReminderTime, getTodayDateKey, normalizeReminderTime, type Habit } from '../lib/habits'
+import {
+  getNotificationPermission,
+  requestBrowserNotificationPermission,
+  showSystemNotification,
+  type NotificationPermissionState,
+} from '../lib/notifications'
+import {
+  getActiveBrowserPushSubscription,
+  isWebPushSupported,
+  subscribeBrowserToWebPush,
+  syncPushRemindersWithServer,
+  triggerServerTestPush,
+  unsubscribeBrowserFromWebPush,
+} from '../lib/pushClient'
 
-export type NotificationPermissionState = NotificationPermission | 'unsupported'
+export type { NotificationPermissionState }
 
 export interface ReminderAlert {
   key: string
@@ -11,17 +25,11 @@ export interface ReminderAlert {
   color: string
   streak: number
   reminderLabel: string
+  kind?: 'reminder' | 'timer' | 'test'
   isTest?: boolean
 }
 
 const FIRED_STORAGE_KEY = 'maloxie-fired-reminders'
-
-function getNotificationPermission(): NotificationPermissionState {
-  if (typeof window === 'undefined' || !('Notification' in window)) {
-    return 'unsupported'
-  }
-  return Notification.permission
-}
 
 function loadFiredKeys(todayKey: string): Set<string> {
   try {
@@ -54,29 +62,98 @@ function toMinutesOfDay(hhmm: string): number {
 export function useHabitReminders(habits: Habit[]) {
   const [permission, setPermission] = useState<NotificationPermissionState>(() => getNotificationPermission())
   const [alerts, setAlerts] = useState<ReminderAlert[]>([])
+  const [pushSupported] = useState<boolean>(() => isWebPushSupported())
+  const [pushSubscribed, setPushSubscribed] = useState<boolean>(false)
+  const [pushBusy, setPushBusy] = useState<boolean>(false)
+  const [pushNote, setPushNote] = useState<string>('')
+  const habitsRef = useRef(habits)
+  habitsRef.current = habits
 
   const syncPermission = useCallback(() => {
     setPermission(getNotificationPermission())
   }, [])
 
-  const requestPermission = useCallback(async (): Promise<NotificationPermissionState> => {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setPermission('unsupported')
-      return 'unsupported'
+  // Check if browser already holds an active PushManager subscription
+  useEffect(() => {
+    if (!pushSupported || permission !== 'granted') {
+      setPushSubscribed(false)
+      return
     }
-    if (Notification.permission !== 'default') {
-      setPermission(Notification.permission)
-      return Notification.permission
+    let active = true
+    void getActiveBrowserPushSubscription().then(sub => {
+      if (!active) return
+      const isSub = Boolean(sub)
+      setPushSubscribed(isSub)
+      if (isSub) {
+        void syncPushRemindersWithServer(habitsRef.current)
+      }
+    })
+    return () => {
+      active = false
     }
+  }, [permission, pushSupported])
+
+  // Sync updated habit schedules to background push server whenever habits change
+  useEffect(() => {
+    if (!pushSubscribed || permission !== 'granted') return
+    const timer = window.setTimeout(() => {
+      void syncPushRemindersWithServer(habits)
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [habits, permission, pushSubscribed])
+
+  const enableBackgroundPush = useCallback(async (): Promise<boolean> => {
+    if (!pushSupported) {
+      setPushNote('Web Push unavailable on this browser')
+      return false
+    }
+    setPushBusy(true)
+    setPushNote('')
     try {
-      const result = await Notification.requestPermission()
-      setPermission(result)
-      return result
-    } catch {
-      const current = getNotificationPermission()
-      setPermission(current)
-      return current
+      const perm = permission === 'default' ? await requestBrowserNotificationPermission() : permission
+      setPermission(perm)
+      if (perm !== 'granted') {
+        setPushSubscribed(false)
+        setPushNote(perm === 'denied' ? 'Browser notifications blocked' : 'Permission not granted')
+        return false
+      }
+      const res = await subscribeBrowserToWebPush(habitsRef.current)
+      setPushSubscribed(res.subscribed)
+      if (!res.subscribed && res.reason) {
+        setPushNote(res.reason)
+      }
+      return res.subscribed
+    } finally {
+      setPushBusy(false)
     }
+  }, [permission, pushSupported])
+
+  const disableBackgroundPush = useCallback(async () => {
+    setPushBusy(true)
+    try {
+      await unsubscribeBrowserFromWebPush()
+      setPushSubscribed(false)
+      setPushNote('Background push turned off')
+    } finally {
+      setPushBusy(false)
+    }
+  }, [])
+
+  const requestPermission = useCallback(async (): Promise<NotificationPermissionState> => {
+    const result = await requestBrowserNotificationPermission()
+    setPermission(result)
+    if (result === 'granted' && pushSupported) {
+      const subRes = await subscribeBrowserToWebPush(habitsRef.current)
+      setPushSubscribed(subRes.subscribed)
+    }
+    return result
+  }, [pushSupported])
+
+  const pushAlert = useCallback((alert: ReminderAlert) => {
+    setAlerts(prev => {
+      const deduped = prev.filter(a => a.key !== alert.key)
+      return [...deduped, alert].slice(-4)
+    })
   }, [])
 
   const dismissAlert = useCallback((key: string) => {
@@ -91,37 +168,33 @@ export function useHabitReminders(habits: Habit[]) {
     const streak = sample?.streak ?? 0
     const timeLabel = formatReminderTime(sample?.reminderTime) || 'Now'
 
-    if (perm === 'granted' && 'Notification' in window) {
-      try {
-        const n = new Notification(`Reminder preview: ${habitName}`, {
-          body: `${category} · Maloxie daily alerts are active.`,
-          icon: '/maloxie-logo.png',
-          tag: `maloxie-test-${Date.now()}`,
-        })
-        n.onclick = () => {
-          window.focus()
-          n.close()
-        }
-      } catch {
-        // Fallback to in-app alert banner below
-      }
+    let deliveredViaPush = false
+    if (perm === 'granted' && pushSubscribed) {
+      deliveredViaPush = await triggerServerTestPush(sample)
     }
 
-    const alertKey = `test|${Date.now()}`
-    setAlerts(prev => [
-      ...prev.slice(-3),
-      {
-        key: alertKey,
-        habitId: sample?.id ?? '',
-        habitName,
-        category,
-        color: sample?.color ?? '#a78bfa',
-        streak,
-        reminderLabel: timeLabel,
-        isTest: true,
-      },
-    ])
-  }, [habits, permission, requestPermission])
+    if (perm === 'granted' && !deliveredViaPush) {
+      void showSystemNotification({
+        title: `Reminder preview: ${habitName}`,
+        body: `${category} · Maloxie push & timer notifications are active.`,
+        tag: `maloxie-test-${Date.now()}`,
+        habitId: sample?.id,
+        kind: 'test',
+      })
+    }
+
+    pushAlert({
+      key: `test|${Date.now()}`,
+      habitId: sample?.id ?? '',
+      habitName,
+      category,
+      color: sample?.color ?? '#a78bfa',
+      streak,
+      reminderLabel: timeLabel,
+      kind: 'test',
+      isTest: true,
+    })
+  }, [habits, permission, pushAlert, pushSubscribed, requestPermission])
 
   // Auto-dismiss alerts for habits completed or frozen after the alert fired
   useEffect(() => {
@@ -134,7 +207,7 @@ export function useHabitReminders(habits: Habit[]) {
     )
   }, [habits])
 
-  // Poll every 10s & on tab focus to fire due reminders
+  // Poll every 10s & on tab focus to fire due local reminders
   useEffect(() => {
     const checkReminders = () => {
       syncPermission()
@@ -166,21 +239,13 @@ export function useHabitReminders(habits: Habit[]) {
             ? `${habit.streak}-day streak · Scheduled for ${reminderLabel}`
             : `Scheduled for ${reminderLabel}`
 
-        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-          try {
-            const n = new Notification(`Time for ${habit.name}`, {
-              body: `${habit.category} · ${streakCopy}`,
-              icon: '/maloxie-logo.png',
-              tag: `maloxie-${habit.id}-${todayKey}`,
-            })
-            n.onclick = () => {
-              window.focus()
-              n.close()
-            }
-          } catch {
-            // In-app alert banner still renders below
-          }
-        }
+        void showSystemNotification({
+          title: `Time for ${habit.name}`,
+          body: `${habit.category} · ${streakCopy}`,
+          tag: `maloxie-${habit.id}-${todayKey}`,
+          habitId: habit.id,
+          kind: 'reminder',
+        })
 
         newlyDue.push({
           key,
@@ -190,6 +255,7 @@ export function useHabitReminders(habits: Habit[]) {
           color: habit.color,
           streak: habit.streak,
           reminderLabel,
+          kind: 'reminder',
         })
       }
 
@@ -224,7 +290,14 @@ export function useHabitReminders(habits: Habit[]) {
   return {
     permission,
     alerts,
+    pushSupported,
+    pushSubscribed,
+    pushBusy,
+    pushNote,
     requestPermission,
+    enableBackgroundPush,
+    disableBackgroundPush,
+    pushAlert,
     dismissAlert,
     sendTestNotification,
   }

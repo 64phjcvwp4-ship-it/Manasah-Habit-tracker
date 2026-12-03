@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import {
   BarChart,
   Bar,
@@ -8,7 +8,9 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import type { Habit } from '../App'
+import { formatWeeklyTargetLabel, getHabitCompletedInWeek, getHabitWeeklyTarget } from '../lib/habits'
 import AccordionGallery from './AccordionGallery.jsx'
+import { HabitCalendarHeatmap } from './HabitCalendarHeatmap'
 import { WeeklySummary } from './WeeklySummary'
 
 function escapeXml(str: string): string {
@@ -104,8 +106,9 @@ function HabitWeeklyChart({
     [habit.history, dayLabels]
   )
 
-  const doneCount = habit.history.filter(Boolean).length
-  const consistency = Math.round((doneCount / habit.history.length) * 100)
+  const doneCount = Math.max(habit.history.filter(Boolean).length, getHabitCompletedInWeek(habit))
+  const weeklyTarget = getHabitWeeklyTarget(habit)
+  const consistency = Math.min(100, Math.round((doneCount / weeklyTarget) * 100))
 
   return (
     <div
@@ -121,7 +124,7 @@ function HabitWeeklyChart({
       </div>
 
       <div className="weekly-chart-meta">
-        <span>{doneCount}/7 days</span>
+        <span>{doneCount}/{weeklyTarget} ({formatWeeklyTargetLabel(weeklyTarget)})</span>
         <span>{habit.streak}d streak</span>
       </div>
 
@@ -166,7 +169,7 @@ function HabitWeeklyChart({
   )
 }
 
-export function ProgressGallery({ habits }: { habits: Habit[] }) {
+export const ProgressGallery = memo(function ProgressGallery({ habits }: { habits: Habit[] }) {
   const dayLabels = useMemo(() => getLast7DayLabels(), [])
 
   const items = useMemo(
@@ -199,6 +202,8 @@ export function ProgressGallery({ habits }: { habits: Habit[] }) {
         showLabels
         grayscale={false}
       />
+
+      <HabitCalendarHeatmap habits={habits} />
 
       <div className="weekly-charts-block">
         <div className="weekly-charts-header">
@@ -248,8 +253,9 @@ export function ProgressGallery({ habits }: { habits: Habit[] }) {
           border-radius: 18px;
           background: rgba(18, 15, 28, 0.72);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          contain: layout style;
           transition: border-color 0.2s, transform 0.2s;
         }
         .weekly-chart-card:hover {
@@ -322,4 +328,4 @@ export function ProgressGallery({ habits }: { habits: Habit[] }) {
       `}</style>
     </div>
   )
-}
+})

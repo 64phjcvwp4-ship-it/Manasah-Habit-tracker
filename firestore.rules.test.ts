@@ -80,11 +80,17 @@ export const DIRTY_DOZEN_CASES = [
     expect: 'PERMISSION_DENIED',
   },
   {
-    name: '11. Array & String Exhaustion (name > 80 chars, notes > 50, tags > 15 or > 24 chars, invalid reminderTime)',
+    name: '11. Array & String Exhaustion (name > 80 chars, notes > 50, tags > 15, completedDates > 366, targetDaysPerWeek > 7, invalid reminderTime)',
     auth: { uid: 'alice', token: { email_verified: true } },
     op: 'update',
     path: 'users/alice/habits/h1',
-    payload: { name: 'a'.repeat(81), tags: Array.from({ length: 16 }, (_, i) => `t${i}`), reminderTime: '99:99' },
+    payload: {
+      name: 'a'.repeat(81),
+      tags: Array.from({ length: 16 }, (_, i) => `t${i}`),
+      completedDates: Array.from({ length: 367 }, (_, i) => `2026-01-${String((i % 28) + 1).padStart(2, '0')}`),
+      targetDaysPerWeek: 9,
+      reminderTime: '99:99',
+    },
     expect: 'PERMISSION_DENIED',
   },
   {

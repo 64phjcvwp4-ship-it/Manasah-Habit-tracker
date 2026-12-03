@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Award, TrendingUp } from 'lucide-react'
 import type { Habit } from '../App'
+import { getHabitCompletedInWeek, getHabitWeeklyTarget } from '../lib/habits'
 
 export function WeeklySummary({ habits }: { habits: Habit[] }) {
   const summary = useMemo(() => {
@@ -11,6 +12,7 @@ export function WeeklySummary({ habits }: { habits: Habit[] }) {
         completionPct: 0,
         topHabit: null as Habit | null,
         topCompleted: 0,
+        topTarget: 7,
         topPct: 0,
       }
     }
@@ -19,25 +21,31 @@ export function WeeklySummary({ habits }: { habits: Habit[] }) {
     let totalSlots = 0
     let topHabit: Habit | null = null
     let topCompleted = -1
+    let topTarget = 7
+    let topRatio = -1
 
     for (const h of habits) {
-      const done = h.history.filter(Boolean).length
-      totalCompleted += done
-      totalSlots += h.history.length
+      const done = Math.max(h.history.filter(Boolean).length, getHabitCompletedInWeek(h))
+      const target = getHabitWeeklyTarget(h)
+      const ratio = done / target
+      totalCompleted += Math.min(done, target)
+      totalSlots += target
 
       if (
-        done > topCompleted ||
-        (done === topCompleted && topHabit && h.streak > topHabit.streak)
+        ratio > topRatio ||
+        (ratio === topRatio && topHabit && h.streak > topHabit.streak)
       ) {
+        topRatio = ratio
         topCompleted = done
+        topTarget = target
         topHabit = h
       }
     }
 
-    const completionPct = totalSlots > 0 ? Math.round((totalCompleted / totalSlots) * 100) : 0
+    const completionPct = totalSlots > 0 ? Math.min(100, Math.round((totalCompleted / totalSlots) * 100)) : 0
     const topPct =
-      topHabit && topHabit.history.length > 0
-        ? Math.round((topCompleted / topHabit.history.length) * 100)
+      topHabit && topTarget > 0
+        ? Math.min(100, Math.round((topCompleted / topTarget) * 100))
         : 0
 
     return {
@@ -46,6 +54,7 @@ export function WeeklySummary({ habits }: { habits: Habit[] }) {
       completionPct,
       topHabit,
       topCompleted: Math.max(0, topCompleted),
+      topTarget,
       topPct,
     }
   }, [habits])
@@ -58,10 +67,10 @@ export function WeeklySummary({ habits }: { habits: Habit[] }) {
         <div className="summary-top">
           <span className="summary-label">
             <TrendingUp size={15} />
-            Weekly completion
+            Weekly goal pace
           </span>
           <span className="summary-meta">
-            {summary.totalCompleted}/{summary.totalSlots} check-ins
+            {summary.totalCompleted}/{summary.totalSlots} target check-ins
           </span>
         </div>
         <div className="summary-value">{summary.completionPct}%</div>
@@ -88,7 +97,7 @@ export function WeeklySummary({ habits }: { habits: Habit[] }) {
           </span>
           {summary.topHabit && (
             <span className="summary-meta">
-              {summary.topCompleted}/7 days · {summary.topHabit.streak}d streak
+              {summary.topCompleted}/{summary.topTarget} this wk · {summary.topHabit.streak}d streak
             </span>
           )}
         </div>

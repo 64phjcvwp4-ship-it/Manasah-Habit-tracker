@@ -128,6 +128,14 @@
           "maxLength": 5,
           "pattern": "^$|^([01]\\d|2[0-3]):[0-5]\\d$"
         },
+        "targetDaysPerWeek": {
+          "type": "number",
+          "description": "Flexible weekly goal between 1 and 7 days per week (defaults to 7)."
+        },
+        "completedDates": {
+          "type": "array",
+          "description": "Bounded sorted list of completed YYYY-MM-DD calendar date keys (max 366 entries)."
+        },
         "color": {
           "type": "string",
           "description": "Hex accent color for the habit card.",

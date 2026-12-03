@@ -653,8 +653,8 @@ export default function MetallicPaint({
     const resize = () => {
       const s = settingsRef.current;
       const rect = container.getBoundingClientRect();
-      const base = s.dpr ?? Math.min(window.devicePixelRatio || 1, 2);
-      let ratio = Math.max(base, 2);
+      const base = s.dpr ?? Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2);
+      let ratio = Math.min(base, 2);
       const pixels = rect.width * rect.height * ratio * ratio;
       if (pixels > MAX_PIXELS) ratio *= Math.sqrt(MAX_PIXELS / pixels);
       const width = Math.max(1, Math.round(rect.width * ratio));
@@ -741,10 +741,21 @@ export default function MetallicPaint({
       }
     };
 
+    let lastDraw = 0;
+    const IDLE_FRAME_MS = 32;
     const frame = now => {
       state.raf = 0;
       if (!state.alive) return;
       const s = settingsRef.current;
+      const pointerSettled =
+        Math.abs(state.targetX * s.mouseTilt - state.tiltX) <= 0.0005 &&
+        Math.abs(state.targetY * s.mouseTilt - state.tiltY) <= 0.0005 &&
+        Math.abs(state.velocityX) + Math.abs(state.velocityY) <= 0.0005;
+      if (state.reveal >= 1 && pointerSettled && now - lastDraw < IDLE_FRAME_MS) {
+        if (state.visible) state.raf = requestAnimationFrame(frame);
+        return;
+      }
+      lastDraw = now;
       const dt = state.last ? Math.min(0.05, (now - state.last) / 1000) : 1 / 60;
       state.last = now;
       const moving = !s.paused && !reduce && s.speed !== 0;
@@ -944,7 +955,7 @@ export default function MetallicPaint({
 
   useEffect(() => {
     engineRef.current?.redraw();
-  });
+  }, [color, backgroundColor, density, softness, dispersion, distortion, edgeBend, angle, speed, scale, rotation, mouseTilt, lightMode, paused, dpr]);
 
   return (
     <div ref={containerRef} className={`metallic-paint ${className}`.trim()} style={style}>

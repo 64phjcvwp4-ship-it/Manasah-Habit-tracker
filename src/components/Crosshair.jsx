@@ -60,7 +60,7 @@ const Crosshair = ({
 
   useEffect(() => {
     wakeRef.current?.();
-  });
+  }, [color, thickness, opacity, lineStyle, gap, fade, smoothing, showCoordinates, targetEffect, targetSelector, clickPulse, hideCursor]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -85,19 +85,22 @@ const Crosshair = ({
       lock: { x: 0, y: 0, w: 0, h: 0, alpha: 0 },
       pulses: []
     };
-    const size = { w: 0, h: 0, dpr: 1 };
+    const size = { w: 0, h: 0, left: 0, top: 0, dpr: 1 };
     let ink = toRgb(ctx, settingsRef.current.color);
     let inkSource = settingsRef.current.color;
     let raf = 0;
+    let scrollRaf = 0;
     let last = 0;
     let alive = true;
 
     let resizePending = false;
     const applyResize = () => {
       const rect = canvas.getBoundingClientRect();
-      size.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      size.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       size.w = rect.width;
       size.h = rect.height;
+      size.left = rect.left;
+      size.top = rect.top;
       canvas.width = Math.max(1, Math.round(rect.width * size.dpr));
       canvas.height = Math.max(1, Math.round(rect.height * size.dpr));
     };
@@ -244,10 +247,9 @@ const Crosshair = ({
     };
 
     const relative = () => {
-      const rect = canvas.getBoundingClientRect();
-      state.tx = state.clientX - rect.left;
-      state.ty = state.clientY - rect.top;
-      return rect;
+      state.tx = state.clientX - size.left;
+      state.ty = state.clientY - size.top;
+      return size;
     };
 
     const tick = now => {
@@ -385,17 +387,24 @@ const Crosshair = ({
     };
 
     const onScroll = () => {
-      if (!state.inside) return;
-      retarget(document.elementFromPoint(state.clientX, state.clientY));
-      wake();
+      if (!state.inside || scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        if (!alive || !state.inside) return;
+        const rect = canvas.getBoundingClientRect();
+        size.left = rect.left;
+        size.top = rect.top;
+        retarget(document.elementFromPoint(state.clientX, state.clientY));
+        wake();
+      });
     };
 
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
-    scope.addEventListener('pointermove', onMove);
-    scope.addEventListener('pointerdown', onDown);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
+    scope.addEventListener('pointermove', onMove, { passive: true });
+    scope.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointerup', onUp, { passive: true });
+    window.addEventListener('pointercancel', onUp, { passive: true });
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     if (host) host.addEventListener('pointerleave', leave);
     else document.addEventListener('pointerout', onWindowOut);
@@ -404,6 +413,7 @@ const Crosshair = ({
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(scrollRaf);
       observer.disconnect();
       scope.removeEventListener('pointermove', onMove);
       scope.removeEventListener('pointerdown', onDown);

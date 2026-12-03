@@ -128,6 +128,24 @@ service cloud.firestore {
         );
     }
 
+    function isValidCompletedDates(dates) {
+      return dates is list
+        && dates.size() <= 366
+        && (
+          dates.size() == 0
+          || (
+            isValidDateKey(dates[0])
+            && isValidDateKey(dates[dates.size() - 1])
+          )
+        );
+    }
+
+    function isValidWeeklyTarget(target) {
+      return target is int
+        && target >= 1
+        && target <= 7;
+    }
+
     function isValidHabit(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'name', 'category', 'streak', 'streakFreeze',
@@ -136,8 +154,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'name', 'category', 'streak', 'streakFreeze',
-          'frozenToday', 'completedToday', 'history', 'notes', 'tags', 'lastActiveDate', 'reminderTime', 'color',
-          'createdAt', 'updatedAt'
+          'frozenToday', 'completedToday', 'history', 'notes', 'tags', 'lastActiveDate', 'reminderTime',
+          'targetDaysPerWeek', 'completedDates', 'color', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string
         && isValidId(data.ownerId)
@@ -162,6 +180,8 @@ service cloud.firestore {
         && (!('tags' in data.keys()) || isValidTags(data.tags))
         && (!('lastActiveDate' in data.keys()) || isValidDateKey(data.lastActiveDate))
         && (!('reminderTime' in data.keys()) || isValidReminderTime(data.reminderTime))
+        && (!('targetDaysPerWeek' in data.keys()) || isValidWeeklyTarget(data.targetDaysPerWeek))
+        && (!('completedDates' in data.keys()) || isValidCompletedDates(data.completedDates))
         && data.color is string
         && data.color.size() == 7
         && data.color.matches('^#[0-9a-fA-F]{6}$')
@@ -233,6 +253,10 @@ service cloud.firestore {
           && isValidTags(incoming().tags)
           && 'lastActiveDate' in incoming().keys()
           && isValidDateKey(incoming().lastActiveDate)
+          && 'targetDaysPerWeek' in incoming().keys()
+          && isValidWeeklyTarget(incoming().targetDaysPerWeek)
+          && 'completedDates' in incoming().keys()
+          && isValidCompletedDates(incoming().completedDates)
           && incoming().streakFreeze <= 2
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
@@ -248,7 +272,7 @@ service cloud.firestore {
           && (
             // Action 1: Toggle daily completion
             (
-              incoming().diff(existing()).affectedKeys().hasOnly(['completedToday', 'frozenToday', 'streak', 'history', 'updatedAt'])
+              incoming().diff(existing()).affectedKeys().hasOnly(['completedToday', 'frozenToday', 'streak', 'history', 'completedDates', 'updatedAt'])
               && (
                 (incoming().completedToday == true && existing().completedToday == false && incoming().streak == existing().streak + 1)
                 || (incoming().completedToday == false && existing().completedToday == true && (incoming().streak == existing().streak - 1 || (existing().streak == 0 && incoming().streak == 0)))
@@ -275,10 +299,10 @@ service cloud.firestore {
               && isValidTags(incoming().tags)
             )
             // Action 5: Edit habit metadata
-            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'color', 'reminderTime', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'color', 'reminderTime', 'targetDaysPerWeek', 'updatedAt'])
             // Action 6: Automatic calendar-day rollover (cannot inflate streak)
             || (
-              incoming().diff(existing()).affectedKeys().hasOnly(['completedToday', 'frozenToday', 'streak', 'history', 'lastActiveDate', 'updatedAt'])
+              incoming().diff(existing()).affectedKeys().hasOnly(['completedToday', 'frozenToday', 'streak', 'history', 'lastActiveDate', 'completedDates', 'updatedAt'])
               && 'lastActiveDate' in incoming().keys()
               && isValidDateKey(incoming().lastActiveDate)
               && incoming().completedToday == false

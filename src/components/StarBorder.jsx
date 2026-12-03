@@ -211,7 +211,7 @@ const StarBorder = ({
     const applyMeasure = () => {
       state.width = root.offsetWidth;
       state.height = root.offsetHeight;
-      state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      state.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.max(1, Math.round((state.width + BLEED * 2) * state.dpr));
       canvas.height = Math.max(1, Math.round((state.height + BLEED * 2) * state.dpr));
     };
@@ -394,6 +394,7 @@ const StarBorder = ({
       });
     };
 
+    let lastDraw = 0;
     const frame = now => {
       raf = 0;
       if (resizePending) {
@@ -401,6 +402,12 @@ const StarBorder = ({
         applyMeasure();
       }
       if (!alive) return;
+      const isIdleCruise = !state.hovered && !state.focused && state.lap < 0 && pulses.length === 0 && dust.length === 0 && state.flash <= 0.01;
+      if (isIdleCruise && now - lastDraw < 28) {
+        if (state.visible) raf = requestAnimationFrame(frame);
+        return;
+      }
+      lastDraw = now;
       const s = settingsRef.current;
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
@@ -552,7 +559,7 @@ const StarBorder = ({
 
   useEffect(() => {
     wakeRef.current?.();
-  });
+  }, [color, trailColor, duration, thickness, radius, trailLength, stars, glow, sparkle, direction, hover, clickPulse, theme]);
 
   return (
     <Component

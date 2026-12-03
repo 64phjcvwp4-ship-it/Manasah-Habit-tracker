@@ -1,4 +1,12 @@
-import { formatReminderTime, HABIT_CATEGORIES, normalizeReminderTime, type Habit } from './habits'
+import {
+  formatReminderTime,
+  formatWeeklyTargetLabel,
+  getHabitCompletedInWeek,
+  getHabitWeeklyTarget,
+  HABIT_CATEGORIES,
+  normalizeReminderTime,
+  type Habit,
+} from './habits'
 
 function pct(done: number, total: number): number {
   if (total <= 0) return 0
@@ -10,14 +18,20 @@ function plural(count: number, singular: string, pluralForm = `${singular}s`): s
 }
 
 function weeklyHits(h: Habit): number {
-  return h.history.filter(Boolean).length
+  return Math.max(h.history.filter(Boolean).length, getHabitCompletedInWeek(h))
+}
+
+function weeklyGoal(h: Habit): number {
+  return getHabitWeeklyTarget(h)
 }
 
 function describeHabitLine(h: Habit): string {
   const status = h.completedToday ? 'Done today' : h.frozenToday ? 'Frozen today' : 'Pending today'
   const reminder = formatReminderTime(h.reminderTime)
   const reminderNote = reminder ? ` · reminder ${reminder}` : ''
-  return `${h.name} (${h.category}): ${status}, ${h.streak}d streak, ${weeklyHits(h)}/7 this week, ${plural(h.streakFreeze, 'freeze token')}${reminderNote}`
+  const target = weeklyGoal(h)
+  const schedule = formatWeeklyTargetLabel(target)
+  return `${h.name} (${h.category} · ${schedule}): ${status}, ${h.streak}d streak, ${weeklyHits(h)}/${target} this week, ${plural(h.streakFreeze, 'freeze token')}${reminderNote}`
 }
 
 export function generateHabitCoachReply(rawMessage: string, habits: Habit[]): string {
@@ -37,11 +51,13 @@ export function generateHabitCoachReply(rawMessage: string, habits: Habit[]): st
   const pendingToday = habits.filter(h => !h.completedToday && !h.frozenToday)
 
   const weeklyDoneCount = habits.reduce((sum, h) => sum + weeklyHits(h), 0)
-  const weeklyPossible = total * 7
-  const weeklyRate = pct(weeklyDoneCount, weeklyPossible)
+  const weeklyPossible = habits.reduce((sum, h) => sum + weeklyGoal(h), 0)
+  const weeklyRate = Math.min(100, pct(weeklyDoneCount, weeklyPossible))
 
   const sortedByStreakDesc = [...habits].sort((a, b) => b.streak - a.streak || weeklyHits(b) - weeklyHits(a))
-  const sortedByWeeklyAsc = [...habits].sort((a, b) => weeklyHits(a) - weeklyHits(b) || a.streak - b.streak)
+  const sortedByWeeklyAsc = [...habits].sort(
+    (a, b) => pct(weeklyHits(a), weeklyGoal(a)) - pct(weeklyHits(b), weeklyGoal(b)) || a.streak - b.streak
+  )
 
   // 1. Check explicit #tag mention first (e.g. "#morning")
   const allTags = Array.from(new Set(habits.flatMap(h => h.tags ?? [])))

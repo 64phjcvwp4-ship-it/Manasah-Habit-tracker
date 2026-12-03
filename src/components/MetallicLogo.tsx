@@ -1,7 +1,8 @@
+import { memo } from 'react'
 import MetallicPaint from './MetallicPaint.jsx'
 import { USER_LOGO_SRC } from './MoxieLogo'
 
-export function MetallicLogo({
+export const MetallicLogo = memo(function MetallicLogo({
   size = 184,
   ariaLabel = 'Maloxie metallic logo',
 }: {
@@ -35,9 +36,9 @@ export function MetallicLogo({
         mouseTilt={0.55}
         lightMode={false}
         intro
-        dpr={undefined}
+        dpr={1.5}
         style={{ width: '100%', height: '100%' }}
       />
     </div>
   )
-}
+})

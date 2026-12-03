@@ -542,9 +542,24 @@ export default function Strands({
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
+    let lastDraw = 0;
+    const IDLE_FRAME_MS = 32;
     const frame = now => {
       st.raf = 0;
       const p = propsRef.current;
+      const idleAmbient =
+        !p.listening &&
+        st.intro >= 0.999 &&
+        st.hoverTarget === 0 &&
+        st.hover < 0.01 &&
+        st.burst < 0.01 &&
+        Math.abs(st.pulse) < 0.005 &&
+        Math.abs(st.pulseV) < 0.005;
+      if (idleAmbient && now - lastDraw < IDLE_FRAME_MS) {
+        if (st.visible && !document.hidden && !st.lost) st.raf = requestAnimationFrame(frame);
+        return;
+      }
+      lastDraw = now;
       const dt = st.last ? clamp((now - st.last) / 1000, 0, 0.05) : 0;
       st.last = now;
       const reduced = !!query?.matches;

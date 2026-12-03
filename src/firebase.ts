@@ -1,11 +1,34 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth'
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore'
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore'
 import firebaseConfig from '../firebase-applet-config.json'
 
 const app = initializeApp(firebaseConfig)
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId)
+function initDb() {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firebaseConfig.firestoreDatabaseId
+    )
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId)
+  }
+}
+
+export const db = initDb()
 export const auth = getAuth(app)
 export const googleProvider = new GoogleAuthProvider()
 
@@ -29,6 +52,9 @@ export const VALIDATION_LIMITS = {
   MAX_TAGS_COUNT: 15,
   MAX_CREATE_FREEZE_TOKENS: 2,
   HISTORY_DAYS: 7,
+  MAX_COMPLETED_DATES: 366,
+  MIN_WEEKLY_TARGET: 1,
+  MAX_WEEKLY_TARGET: 7,
 } as const
 
 export enum OperationType {

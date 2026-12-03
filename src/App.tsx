@@ -1,27 +1,48 @@
-import { useState, useRef, useEffect } from 'react'
+import { lazy, Suspense, useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { PrismBackground } from './components/PrismBackground'
 import { MoxieLogo } from './components/MoxieLogo'
 import { MetallicLogo } from './components/MetallicLogo'
 import { IntroPage } from './components/IntroPage'
-import { CrystalBall } from './components/CrystalBall'
 import { HabitBoard } from './components/HabitBoard'
-import { WeeklyCompletionSection } from './components/WeeklyCompletionSection'
-import { ProgressGallery } from './components/ProgressGallery'
 import { StarButton } from './components/StarButton'
 import { AnimatedSection } from './components/AnimatedSection'
 import { CrosshairOverlay } from './components/CrosshairOverlay'
 import { GradualBlurFooter } from './components/GradualBlurFooter'
-import { MilestoneModal, type MilestoneEvent } from './components/MilestoneModal'
+import type { MilestoneEvent } from './components/MilestoneModal'
 import { ReminderToast } from './components/ReminderToast'
 import { AccountMenu } from './components/AccountMenu'
+import { FocusTimerPanel } from './components/FocusTimerPanel'
+import { PWAInstallButton } from './components/PWAInstallButton'
+import { OfflineIndicator } from './components/OfflineIndicator'
 import { useAuth } from './contexts/AuthContext'
 import { useHabits } from './hooks/useHabits'
 import { useHabitReminders } from './hooks/useHabitReminders'
+import { useHabitTimer } from './hooks/useHabitTimer'
+import { subscribeToNotificationActions } from './lib/notifications'
 import { VALIDATION_LIMITS } from './firebase'
-import { HABIT_CATEGORIES, normalizeReminderTime, type Habit, type HabitCategory } from './lib/habits'
-import { Bell, Plus, Sparkles, Target, Flame, MessageCircle, Cloud, X } from 'lucide-react'
+import {
+  HABIT_CATEGORIES,
+  normalizeReminderTime,
+  WEEKLY_TARGET_OPTIONS,
+  type Habit,
+  type HabitCategory,
+} from './lib/habits'
+import { Bell, Plus, Sparkles, Target, Flame, MessageCircle, Cloud, Timer, X } from 'lucide-react'
 import { SoapBubbleButton } from './components/soap-bubble'
 import './App.css'
+
+const WeeklyCompletionSection = lazy(() =>
+  import('./components/WeeklyCompletionSection').then(m => ({ default: m.WeeklyCompletionSection }))
+)
+const ProgressGallery = lazy(() =>
+  import('./components/ProgressGallery').then(m => ({ default: m.ProgressGallery }))
+)
+const CrystalBall = lazy(() =>
+  import('./components/CrystalBall').then(m => ({ default: m.CrystalBall }))
+)
+const MilestoneModal = lazy(() =>
+  import('./components/MilestoneModal').then(m => ({ default: m.MilestoneModal }))
+)
 
 export { HABIT_CATEGORIES, type Habit, type HabitCategory }
 
@@ -47,10 +68,32 @@ export default function App() {
   const {
     permission: notificationPermission,
     alerts: reminderAlerts,
+    pushSupported,
+    pushSubscribed,
+    pushBusy,
+    pushNote,
     requestPermission: requestNotificationPermission,
+    enableBackgroundPush,
+    disableBackgroundPush,
+    pushAlert,
     dismissAlert: dismissReminderAlert,
     sendTestNotification,
   } = useHabitReminders(habits)
+
+  const {
+    timer: activeTimer,
+    soundEnabled: timerSoundEnabled,
+    toggleSound: toggleTimerSound,
+    startTimer,
+    pauseTimer,
+    resumeTimer,
+    addMinutes: addTimerMinutes,
+    resetTimer,
+    stopTimer,
+  } = useHabitTimer({
+    habits,
+    onTimerAlert: pushAlert,
+  })
 
   const [demoMode, setDemoMode] = useState<boolean>(() => {
     try {
@@ -61,8 +104,10 @@ export default function App() {
   })
   const [showAI, setShowAI] = useState(false)
   const [addingHabit, setAddingHabit] = useState(false)
+  const [timerLauncherOpen, setTimerLauncherOpen] = useState(false)
   const [newHabitName, setNewHabitName] = useState('')
   const [newHabitCategory, setNewHabitCategory] = useState<HabitCategory>('Focus')
+  const [newHabitWeeklyTarget, setNewHabitWeeklyTarget] = useState<number>(7)
   const [newHabitTags, setNewHabitTags] = useState('')
   const [newHabitReminder, setNewHabitReminder] = useState('')
   const [celebration, setCelebration] = useState<MilestoneEvent | null>(null)
@@ -83,7 +128,7 @@ export default function App() {
     }
   }, [isSignedIn, demoMode])
 
-  const enterDemoMode = () => {
+  const enterDemoMode = useCallback(() => {
     setDemoMode(true)
     setBannerDismissed(false)
     try {
@@ -91,69 +136,167 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
-  }
+  }, [])
 
-  const exitDemoMode = () => {
+  const exitDemoMode = useCallback(() => {
     setDemoMode(false)
     try {
       sessionStorage.removeItem('maloxie-demo-mode')
     } catch {
       // ignore storage errors
     }
-  }
+  }, [])
 
-  const handleToggleHabit = async (id: string) => {
-    const updatedHabit = await toggleHabit(id)
-    if (!updatedHabit) return
+  const handleToggleHabit = useCallback(
+    async (id: string) => {
+      const updatedHabit = await toggleHabit(id)
+      if (!updatedHabit) return
 
-    const milestoneKey = `${id}:${updatedHabit.streak}`
-    if (
-      updatedHabit.completedToday &&
-      STREAK_MILESTONES.has(updatedHabit.streak) &&
-      !celebratedRef.current.has(milestoneKey)
-    ) {
-      celebratedRef.current.add(milestoneKey)
-      setCelebration({ habit: updatedHabit, milestone: updatedHabit.streak })
+      const milestoneKey = `${id}:${updatedHabit.streak}`
+      if (
+        updatedHabit.completedToday &&
+        STREAK_MILESTONES.has(updatedHabit.streak) &&
+        !celebratedRef.current.has(milestoneKey)
+      ) {
+        celebratedRef.current.add(milestoneKey)
+        setCelebration({ habit: updatedHabit, milestone: updatedHabit.streak })
+      }
+    },
+    [toggleHabit]
+  )
+
+  const handleSetHabitReminder = useCallback(
+    async (id: string, reminderTime: string) => {
+      if (reminderTime && notificationPermission === 'default') {
+        void requestNotificationPermission()
+      }
+      await setHabitReminder(id, reminderTime)
+    },
+    [notificationPermission, requestNotificationPermission, setHabitReminder]
+  )
+
+  const handleEditHabit = useCallback(
+    async (
+      id: string,
+      updates: {
+        name: string
+        category: HabitCategory
+        color: string
+        reminderTime?: string
+        targetDaysPerWeek?: number
+      }
+    ) => {
+      if (updates.reminderTime && notificationPermission === 'default') {
+        void requestNotificationPermission()
+      }
+      await editHabit(id, updates)
+    },
+    [editHabit, notificationPermission, requestNotificationPermission]
+  )
+
+  const handleCreateHabit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault()
+      if (!newHabitName.trim()) return
+      const parsedTags = newHabitTags
+        .split(',')
+        .map(t => t.trim())
+        .filter(Boolean)
+      if (newHabitReminder && notificationPermission === 'default') {
+        void requestNotificationPermission()
+      }
+      await createHabit(
+        newHabitName,
+        newHabitCategory,
+        parsedTags,
+        newHabitReminder,
+        newHabitWeeklyTarget
+      )
+      setNewHabitName('')
+      setNewHabitWeeklyTarget(7)
+      setNewHabitTags('')
+      setNewHabitReminder('')
+      setAddingHabit(false)
+    },
+    [
+      createHabit,
+      newHabitCategory,
+      newHabitName,
+      newHabitReminder,
+      newHabitTags,
+      newHabitWeeklyTarget,
+      notificationPermission,
+      requestNotificationPermission,
+    ]
+  )
+
+  const handleStartHabitTimer = useCallback(
+    (habit: Habit, minutes: number) => {
+      if (notificationPermission === 'default') {
+        void requestNotificationPermission()
+      }
+      setTimerLauncherOpen(false)
+      startTimer(habit, minutes)
+    },
+    [notificationPermission, requestNotificationPermission, startTimer]
+  )
+
+  const handleUseToken = useCallback((id: string) => { void useStreakFreeze(id) }, [useStreakFreeze])
+  const handleAddNote = useCallback((id: string, note: string) => { void addHabitNote(id, note) }, [addHabitNote])
+  const handleAddTag = useCallback((id: string, tag: string) => { void addHabitTag(id, tag) }, [addHabitTag])
+  const handleRemoveTag = useCallback((id: string, tag: string) => { void removeHabitTag(id, tag) }, [removeHabitTag])
+  const handleDeleteHabit = useCallback((id: string) => { void deleteHabit(id) }, [deleteHabit])
+  const handleHabitToggleSync = useCallback((id: string) => { void handleToggleHabit(id) }, [handleToggleHabit])
+  const handleHabitReminderSync = useCallback(
+    (id: string, reminderTime: string) => { void handleSetHabitReminder(id, reminderTime) },
+    [handleSetHabitReminder]
+  )
+  const handleHabitEditSync = useCallback(
+    (
+      id: string,
+      updates: {
+        name: string
+        category: HabitCategory
+        color: string
+        reminderTime?: string
+        targetDaysPerWeek?: number
+      }
+    ) => { void handleEditHabit(id, updates) },
+    [handleEditHabit]
+  )
+  const handleOpenAddFirstHabit = useCallback(() => {
+    setAddingHabit(true)
+    document.getElementById('habits')?.scrollIntoView({ behavior: 'smooth' })
+  }, [])
+  const handleOpenAI = useCallback(() => setShowAI(true), [])
+  const handleCloseAI = useCallback(() => setShowAI(false), [])
+  const handleSignIn = useCallback(() => { void signInWithGoogle() }, [signInWithGoogle])
+
+  const habitsRef = useRef(habits)
+  habitsRef.current = habits
+  const toggleHandlerRef = useRef(handleToggleHabit)
+  toggleHandlerRef.current = handleToggleHabit
+
+  useEffect(() => {
+    return subscribeToNotificationActions(habitId => {
+      const target = habitsRef.current.find(h => h.id === habitId)
+      if (target && !target.completedToday) {
+        void toggleHandlerRef.current(habitId)
+      }
+    })
+  }, [])
+
+  const { totalStreak, doneToday, scheduledRemindersCount } = useMemo(() => {
+    let streakSum = 0
+    let doneCount = 0
+    let reminders = 0
+    for (const h of habits) {
+      streakSum += h.streak
+      if (h.completedToday) doneCount += 1
+      if (normalizeReminderTime(h.reminderTime)) reminders += 1
     }
-  }
-
-  const handleSetHabitReminder = async (id: string, reminderTime: string) => {
-    if (reminderTime && notificationPermission === 'default') {
-      void requestNotificationPermission()
-    }
-    await setHabitReminder(id, reminderTime)
-  }
-
-  const handleEditHabit = async (
-    id: string,
-    updates: { name: string; category: HabitCategory; color: string; reminderTime?: string }
-  ) => {
-    if (updates.reminderTime && notificationPermission === 'default') {
-      void requestNotificationPermission()
-    }
-    await editHabit(id, updates)
-  }
-
-  const handleCreateHabit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newHabitName.trim()) return
-    const parsedTags = newHabitTags
-      .split(',')
-      .map(t => t.trim())
-      .filter(Boolean)
-    if (newHabitReminder && notificationPermission === 'default') {
-      void requestNotificationPermission()
-    }
-    await createHabit(newHabitName, newHabitCategory, parsedTags, newHabitReminder)
-    setNewHabitName('')
-    setNewHabitTags('')
-    setNewHabitReminder('')
-    setAddingHabit(false)
-  }
-
-  const totalStreak = habits.reduce((s, h) => s + h.streak, 0)
-  const doneToday = habits.filter(h => h.completedToday).length
-  const scheduledRemindersCount = habits.filter(h => Boolean(normalizeReminderTime(h.reminderTime))).length
+    return { totalStreak: streakSum, doneToday: doneCount, scheduledRemindersCount: reminders }
+  }, [habits])
 
   if (!authReady) {
     return (
@@ -192,7 +335,7 @@ export default function App() {
         signingIn={signingIn}
         authError={authError}
         onClearError={clearAuthError}
-        onSignIn={() => void signInWithGoogle()}
+        onSignIn={handleSignIn}
         onUseDemo={enterDemoMode}
       />
     )
@@ -214,6 +357,7 @@ export default function App() {
             <a href="#ai">Coach</a>
           </nav>
           <div className="nav-actions">
+            <PWAInstallButton />
             <AccountMenu
               habitCount={habits.length}
               totalStreak={totalStreak}
@@ -221,7 +365,7 @@ export default function App() {
             />
             <StarButton onClick={() => setShowAI(true)}>
               <MessageCircle size={16} />
-              Ask Maloxie
+              <span className="ask-label">Ask Maloxie</span>
             </StarButton>
           </div>
         </div>
@@ -370,6 +514,17 @@ export default function App() {
                   </option>
                 ))}
               </select>
+              <select
+                value={newHabitWeeklyTarget}
+                onChange={e => setNewHabitWeeklyTarget(Number(e.target.value) || 7)}
+                aria-label="Weekly habit goal"
+              >
+                {WEEKLY_TARGET_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
               <input
                 type="text"
                 value={newHabitTags}
@@ -411,25 +566,69 @@ export default function App() {
                 </span>
                 <span className="reminders-sep" aria-hidden="true">·</span>
                 <span className="reminders-perm">
-                  {notificationPermission === 'granted'
-                    ? 'Browser notifications enabled'
-                    : notificationPermission === 'denied'
-                      ? 'Browser notifications blocked (in-app alerts active)'
-                      : notificationPermission === 'unsupported'
-                        ? 'In-app alerts active'
-                        : 'Click Remind on any habit to set a time'}
+                  {pushNote
+                    ? pushNote
+                    : pushSubscribed
+                      ? 'Background push active'
+                      : notificationPermission === 'granted'
+                        ? 'Browser notifications enabled'
+                        : notificationPermission === 'denied'
+                          ? 'Browser notifications blocked (in-app alerts active)'
+                          : notificationPermission === 'unsupported'
+                            ? 'In-app alerts active'
+                            : 'Click Remind on any habit to set a time'}
                 </span>
               </div>
             </div>
             <div className="reminders-bar-actions">
+              {!activeTimer && (
+                <SoapBubbleButton
+                  className="sb-btn-xs"
+                  radius={9}
+                  tint={timerLauncherOpen ? 'rgba(167, 139, 250, 0.3)' : 'rgba(255, 255, 255, 0.05)'}
+                  oilOpacity={timerLauncherOpen ? 0.8 : 0.45}
+                  style={{ color: timerLauncherOpen ? 'var(--text)' : 'var(--muted)' }}
+                  onClick={() => setTimerLauncherOpen(v => !v)}
+                >
+                  <Timer size={13} />
+                  <span>Focus timer</span>
+                </SoapBubbleButton>
+              )}
               {notificationPermission === 'default' && (
                 <SoapBubbleButton
                   className="sb-btn-xs"
                   radius={9}
                   tint="rgba(167, 139, 250, 0.26)"
+                  disabled={pushBusy}
                   onClick={() => void requestNotificationPermission()}
                 >
                   Enable browser alerts
+                </SoapBubbleButton>
+              )}
+              {notificationPermission === 'granted' && pushSupported && !pushSubscribed && (
+                <SoapBubbleButton
+                  className="sb-btn-xs"
+                  radius={9}
+                  tint="rgba(52, 211, 153, 0.24)"
+                  soapColor="#6ee7b7"
+                  disabled={pushBusy}
+                  onClick={() => void enableBackgroundPush()}
+                >
+                  {pushBusy ? 'Enabling push…' : 'Enable background push'}
+                </SoapBubbleButton>
+              )}
+              {pushSubscribed && (
+                <SoapBubbleButton
+                  className="sb-btn-xs"
+                  radius={9}
+                  tint="rgba(52, 211, 153, 0.2)"
+                  soapColor="#6ee7b7"
+                  style={{ color: '#a7f3d0' }}
+                  disabled={pushBusy}
+                  onClick={() => void disableBackgroundPush()}
+                  title="Turn off background Web Push notifications"
+                >
+                  {pushBusy ? 'Updating…' : 'Push on'}
                 </SoapBubbleButton>
               )}
               <SoapBubbleButton
@@ -445,19 +644,42 @@ export default function App() {
             </div>
           </div>
 
+          <FocusTimerPanel
+            timer={activeTimer}
+            habits={habits}
+            launcherOpen={timerLauncherOpen}
+            soundEnabled={timerSoundEnabled}
+            onCloseLauncher={() => setTimerLauncherOpen(false)}
+            onStartTimer={handleStartHabitTimer}
+            onPause={pauseTimer}
+            onResume={resumeTimer}
+            onAddMinutes={addTimerMinutes}
+            onReset={resetTimer}
+            onStop={stopTimer}
+            onCompleteHabit={habitId => {
+              const target = habits.find(h => h.id === habitId)
+              if (target && !target.completedToday) {
+                void handleToggleHabit(habitId)
+              }
+            }}
+            onToggleSound={toggleTimerSound}
+          />
+
           {cloudLoading && habits.length === 0 ? (
             <div className="cloud-loading-state">Loading your account habits…</div>
           ) : (
             <HabitBoard
               habits={habits}
-              onToggle={id => void handleToggleHabit(id)}
-              onUseToken={id => void useStreakFreeze(id)}
-              onAddNote={(id, note) => void addHabitNote(id, note)}
-              onAddTag={(id, tag) => void addHabitTag(id, tag)}
-              onRemoveTag={(id, tag) => void removeHabitTag(id, tag)}
-              onSetReminder={(id, reminderTime) => void handleSetHabitReminder(id, reminderTime)}
-              onEdit={(id, updates) => void handleEditHabit(id, updates)}
-              onDelete={id => void deleteHabit(id)}
+              activeTimer={activeTimer}
+              onToggle={handleHabitToggleSync}
+              onUseToken={handleUseToken}
+              onAddNote={handleAddNote}
+              onAddTag={handleAddTag}
+              onRemoveTag={handleRemoveTag}
+              onSetReminder={handleHabitReminderSync}
+              onStartTimer={handleStartHabitTimer}
+              onEdit={handleHabitEditSync}
+              onDelete={handleDeleteHabit}
             />
           )}
         </AnimatedSection>
@@ -466,13 +688,12 @@ export default function App() {
       {/* CURRENT WEEK COMPLETION */}
       <section id="weekly-completion" className="section weekly-completion-section">
         <AnimatedSection>
-          <WeeklyCompletionSection
-            habits={habits}
-            onAddFirstHabit={() => {
-              setAddingHabit(true)
-              document.getElementById('habits')?.scrollIntoView({ behavior: 'smooth' })
-            }}
-          />
+          <Suspense fallback={<div className="section-lazy-fallback glass" aria-hidden="true" />}>
+            <WeeklyCompletionSection
+              habits={habits}
+              onAddFirstHabit={handleOpenAddFirstHabit}
+            />
+          </Suspense>
         </AnimatedSection>
       </section>
 
@@ -480,8 +701,10 @@ export default function App() {
       <section id="progress" className="section progress-section">
         <AnimatedSection>
           <h2>Your progress</h2>
-          <p className="section-desc">A living gallery of consistency. Hover to expand.</p>
-          <ProgressGallery habits={habits} />
+          <p className="section-desc">A living gallery of consistency, weekly goals, and multi-month check-ins.</p>
+          <Suspense fallback={<div className="section-lazy-fallback glass" aria-hidden="true" />}>
+            <ProgressGallery habits={habits} />
+          </Suspense>
         </AnimatedSection>
       </section>
 
@@ -494,7 +717,9 @@ export default function App() {
               Your crystal ball for habit insight. Ask anything about your streaks, blockers, or how to level up.
             </p>
           </div>
-          <CrystalBall open={showAI} onOpen={() => setShowAI(true)} onClose={() => setShowAI(false)} habits={habits} />
+          <Suspense fallback={<div className="section-lazy-fallback glass" aria-hidden="true" />}>
+            <CrystalBall open={showAI} onOpen={handleOpenAI} onClose={handleCloseAI} habits={habits} />
+          </Suspense>
         </AnimatedSection>
       </section>
 
@@ -504,10 +729,16 @@ export default function App() {
         <div className="footer-inner">
           <MoxieLogo small />
           <p>Built for people who ship. © {new Date().getFullYear()} Maloxie</p>
+          <p className="footer-credits">Components from React Drop and React Bits</p>
         </div>
       </footer>
 
-      <MilestoneModal event={celebration} onClose={() => setCelebration(null)} />
+      <OfflineIndicator />
+      {celebration && (
+        <Suspense fallback={null}>
+          <MilestoneModal event={celebration} onClose={() => setCelebration(null)} />
+        </Suspense>
+      )}
       <ReminderToast
         alerts={reminderAlerts}
         onComplete={(habitId, alertKey) => {
