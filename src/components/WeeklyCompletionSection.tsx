@@ -133,14 +133,41 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
 
       {habits.length === 0 ? (
         <div className="weekly-empty glass">
-          <p>Create your first habit above to track your 7-day completion percentage.</p>
+          <div className="weekly-empty-visual" aria-hidden="true">
+            <svg viewBox="0 0 360 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <line x1="20" y1="22" x2="340" y2="22" stroke="rgba(255,255,255,0.06)" strokeDasharray="4 4" />
+              <line x1="20" y1="54" x2="340" y2="54" stroke="rgba(255,255,255,0.06)" strokeDasharray="4 4" />
+              <line x1="20" y1="86" x2="340" y2="86" stroke="rgba(167,139,250,0.28)" />
+              <path
+                d="M36 86 C78 86, 98 62, 140 60 C182 58, 212 40, 254 34 C286 30, 308 24, 326 22"
+                stroke="rgba(167,139,250,0.45)"
+                strokeWidth="2.5"
+                strokeDasharray="5 5"
+                strokeLinecap="round"
+              />
+              {[36, 84, 132, 180, 228, 276, 324].map((x, idx) => (
+                <circle
+                  key={x}
+                  cx={x}
+                  cy={86}
+                  r={idx === 6 ? 5 : 4}
+                  fill="#0b0716"
+                  stroke={idx === 6 ? '#f0abfc' : '#a78bfa'}
+                  strokeWidth="2"
+                  strokeOpacity={0.7}
+                />
+              ))}
+            </svg>
+          </div>
+          <strong>Your 7-day completion trend starts here</strong>
+          <p>Create your first habit and check in today to see daily completion rates and strongest days.</p>
           {onAddFirstHabit && (
             <SoapBubbleButton
               className="sb-btn-sm"
-              tint="rgba(167, 139, 250, 0.25)"
+              tint="rgba(167, 139, 250, 0.28)"
               onClick={onAddFirstHabit}
             >
-              Add a habit
+              Add your first habit
             </SoapBubbleButton>
           )}
         </div>
@@ -405,14 +432,32 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
           font-weight: 600;
         }
         .weekly-empty {
-          padding: 2rem 1.5rem;
+          padding: 1.75rem 1.5rem;
+          border-radius: 20px;
           text-align: center;
           display: flex;
           flex-direction: column;
           align-items: center;
-          gap: 0.9rem;
+          gap: 0.75rem;
           color: var(--muted);
-          font-size: 0.92rem;
+          font-size: 0.9rem;
+        }
+        .weekly-empty strong {
+          color: var(--text);
+          font-size: 1rem;
+        }
+        .weekly-empty p {
+          max-width: 440px;
+          line-height: 1.5;
+        }
+        .weekly-empty-visual {
+          width: min(100%, 340px);
+          margin-bottom: 0.25rem;
+        }
+        .weekly-empty-visual svg {
+          width: 100%;
+          height: auto;
+          display: block;
         }
         .weekly-empty-btn {
           padding: 0.5rem 1rem;

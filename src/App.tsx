@@ -27,8 +27,9 @@ import {
   type Habit,
   type HabitCategory,
 } from './lib/habits'
-import { Bell, Plus, Sparkles, Target, Flame, MessageCircle, Cloud, Timer, X } from 'lucide-react'
-import { SoapBubbleButton } from './components/soap-bubble'
+import { InfoModal } from './components/InfoModal'
+import { Bell, ExternalLink, Info, Plus, Sparkles, Target, Flame, MessageCircle, Cloud, Timer, X } from 'lucide-react'
+import { SoapBubbleButton, SoapBubbleIconButton } from './components/soap-bubble'
 import './App.css'
 
 const WeeklyCompletionSection = lazy(() =>
@@ -49,7 +50,17 @@ export { HABIT_CATEGORIES, type Habit, type HabitCategory }
 const STREAK_MILESTONES = new Set([3, 7, 14, 21, 30, 50, 66, 100, 365])
 
 export default function App() {
-  const { user, authReady, signingIn, authError, clearAuthError, signInWithGoogle } = useAuth()
+  const {
+    user,
+    authReady,
+    signingIn,
+    authError,
+    suggestNewTab,
+    openedInNewTab,
+    newTabSignInUrl,
+    clearAuthError,
+    signInWithGoogle,
+  } = useAuth()
   const {
     habits,
     isCloudMode,
@@ -103,6 +114,7 @@ export default function App() {
     }
   })
   const [showAI, setShowAI] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
   const [addingHabit, setAddingHabit] = useState(false)
   const [timerLauncherOpen, setTimerLauncherOpen] = useState(false)
   const [newHabitName, setNewHabitName] = useState('')
@@ -268,6 +280,16 @@ export default function App() {
     setAddingHabit(true)
     document.getElementById('habits')?.scrollIntoView({ behavior: 'smooth' })
   }, [])
+  const handlePickStarterHabit = useCallback(
+    (starter: { name: string; category: HabitCategory; targetDaysPerWeek: number }) => {
+      setNewHabitName(starter.name)
+      setNewHabitCategory(starter.category)
+      setNewHabitWeeklyTarget(starter.targetDaysPerWeek)
+      setAddingHabit(true)
+      document.getElementById('habits')?.scrollIntoView({ behavior: 'smooth' })
+    },
+    []
+  )
   const handleOpenAI = useCallback(() => setShowAI(true), [])
   const handleCloseAI = useCallback(() => setShowAI(false), [])
   const handleSignIn = useCallback(() => { void signInWithGoogle() }, [signInWithGoogle])
@@ -334,6 +356,9 @@ export default function App() {
       <IntroPage
         signingIn={signingIn}
         authError={authError}
+        suggestNewTab={suggestNewTab}
+        openedInNewTab={openedInNewTab}
+        newTabSignInUrl={newTabSignInUrl}
         onClearError={clearAuthError}
         onSignIn={handleSignIn}
         onUseDemo={enterDemoMode}
@@ -357,6 +382,18 @@ export default function App() {
             <a href="#ai">Coach</a>
           </nav>
           <div className="nav-actions">
+            <SoapBubbleIconButton
+              className="sb-icon-sm"
+              radius={11}
+              tint="rgba(255, 255, 255, 0.08)"
+              oilOpacity={0.55}
+              style={{ color: 'var(--text)' }}
+              onClick={() => setInfoOpen(true)}
+              aria-label="App information and support contact"
+              title="Info & support"
+            >
+              <Info size={16} />
+            </SoapBubbleIconButton>
             <PWAInstallButton />
             <AccountMenu
               habitCount={habits.length}
@@ -371,13 +408,31 @@ export default function App() {
         </div>
       </header>
 
-      {authError && (
+      {(authError || (suggestNewTab && !isSignedIn)) && (
         <div className="section">
           <div className="auth-error-banner" role="alert">
-            <span>{authError}</span>
-            <button type="button" onClick={clearAuthError} aria-label="Dismiss error">
-              <X size={15} />
-            </button>
+            <div className="auth-error-copy">
+              <span>
+                {authError ||
+                  'Sign-in taking a while or stuck in a loop? Open sign-in in a new browser tab instead.'}
+              </span>
+              {!isSignedIn && (
+                <a
+                  href={newTabSignInUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="auth-newtab-link"
+                >
+                  <span>Sign in in new tab</span>
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+              )}
+            </div>
+            {authError && (
+              <button type="button" onClick={clearAuthError} aria-label="Dismiss error">
+                <X size={15} />
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -470,6 +525,16 @@ export default function App() {
                 >
                   {signingIn ? 'Signing in…' : 'Sign in with Google'}
                 </SoapBubbleButton>
+                <a
+                  href={newTabSignInUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sync-newtab-link"
+                  title="Use this if popup sign-in is looping or blocked"
+                >
+                  <span>New tab</span>
+                  <ExternalLink size={12} aria-hidden="true" />
+                </a>
                 <SoapBubbleButton
                   className="sb-btn-sm"
                   radius={10}
@@ -680,6 +745,8 @@ export default function App() {
               onStartTimer={handleStartHabitTimer}
               onEdit={handleHabitEditSync}
               onDelete={handleDeleteHabit}
+              onStartCreate={handleOpenAddFirstHabit}
+              onPickStarter={handlePickStarterHabit}
             />
           )}
         </AnimatedSection>
@@ -729,11 +796,22 @@ export default function App() {
         <div className="footer-inner">
           <MoxieLogo small />
           <p>Built for people who ship. © {new Date().getFullYear()} Maloxie</p>
-          <p className="footer-credits">Components from React Drop and React Bits</p>
+          <p className="footer-credits">
+            <span>Components from React Drop and React Bits</span>
+            <span aria-hidden="true"> · </span>
+            <button
+              type="button"
+              className="footer-support-btn"
+              onClick={() => setInfoOpen(true)}
+            >
+              Info &amp; Support
+            </button>
+          </p>
         </div>
       </footer>
 
       <OfflineIndicator />
+      <InfoModal open={infoOpen} onClose={() => setInfoOpen(false)} />
       {celebration && (
         <Suspense fallback={null}>
           <MilestoneModal event={celebration} onClose={() => setCelebration(null)} />

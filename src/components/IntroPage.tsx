@@ -1,25 +1,34 @@
-import { memo } from 'react'
-import { ArrowRight, LogIn, Play, X } from 'lucide-react'
+import { memo, useState } from 'react'
+import { ArrowRight, ExternalLink, Info, LogIn, Play, X } from 'lucide-react'
 import { PrismBackground } from './PrismBackground'
 import { MoxieLogo } from './MoxieLogo'
 import { MetallicLogo } from './MetallicLogo'
 import { OfflineIndicator } from './OfflineIndicator'
 import { PWAInstallButton } from './PWAInstallButton'
-import { SoapBubbleButton } from './soap-bubble'
+import { InfoModal } from './InfoModal'
+import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
 
 export const IntroPage = memo(function IntroPage({
   signingIn,
   authError,
+  suggestNewTab = false,
+  openedInNewTab = false,
+  newTabSignInUrl = '?signin=newtab',
   onClearError,
   onSignIn,
   onUseDemo,
 }: {
   signingIn: boolean
   authError: string | null
+  suggestNewTab?: boolean
+  openedInNewTab?: boolean
+  newTabSignInUrl?: string
   onClearError: () => void
   onSignIn: () => void
   onUseDemo: () => void
 }) {
+  const [infoOpen, setInfoOpen] = useState(false)
+
   return (
     <div className="intro-shell">
       <PrismBackground />
@@ -27,6 +36,18 @@ export const IntroPage = memo(function IntroPage({
       <header className="intro-topbar section">
         <MoxieLogo />
         <div className="intro-topbar-actions">
+          <SoapBubbleIconButton
+            className="sb-icon-sm"
+            radius={11}
+            tint="rgba(255, 255, 255, 0.08)"
+            oilOpacity={0.55}
+            style={{ color: 'var(--text)' }}
+            onClick={() => setInfoOpen(true)}
+            aria-label="App information and support contact"
+            title="Info & support"
+          >
+            <Info size={16} />
+          </SoapBubbleIconButton>
           <PWAInstallButton />
           <SoapBubbleButton
             className="sb-btn-sm"
@@ -40,13 +61,37 @@ export const IntroPage = memo(function IntroPage({
         </div>
       </header>
 
-      {authError && (
+      {(authError || suggestNewTab) && (
         <div className="section intro-error-wrap">
           <div className="intro-error-banner" role="alert">
-            <span>{authError}</span>
-            <button type="button" onClick={onClearError} aria-label="Dismiss error">
-              <X size={15} />
-            </button>
+            <div className="intro-error-copy">
+              <span>
+                {authError ||
+                  'Sign-in taking a while or stuck in a loop? Open sign-in in a new browser tab instead.'}
+              </span>
+              <a
+                href={newTabSignInUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="intro-error-newtab"
+              >
+                <span>Open in new tab</span>
+                <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            </div>
+            {authError && (
+              <button type="button" onClick={onClearError} aria-label="Dismiss error">
+                <X size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {openedInNewTab && !authError && (
+        <div className="section intro-error-wrap">
+          <div className="intro-newtab-notice" role="status">
+            Opened in a full browser tab — tap <strong>Sign in with Google</strong> below to finish signing in.
           </div>
         </div>
       )}
@@ -95,6 +140,19 @@ export const IntroPage = memo(function IntroPage({
             <span aria-hidden="true">·</span>
             <span>Demo mode previews locally in your browser</span>
           </p>
+
+          <p className="intro-newtab-note">
+            <span>Sign-in looping or blocked?</span>{' '}
+            <a
+              href={newTabSignInUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="intro-newtab-link"
+            >
+              <span>Sign in in a new tab</span>
+              <ExternalLink size={12} aria-hidden="true" />
+            </a>
+          </p>
         </section>
 
         <section className="intro-pillars" aria-label="Core capabilities">
@@ -130,10 +188,21 @@ export const IntroPage = memo(function IntroPage({
       <footer className="intro-footer section">
         <MoxieLogo small />
         <p>Built for people who ship. © {new Date().getFullYear()} Maloxie</p>
-        <p className="intro-footer-credits">Components from React Drop and React Bits</p>
+        <p className="intro-footer-credits">
+          <span>Components from React Drop and React Bits</span>
+          <span aria-hidden="true"> · </span>
+          <button
+            type="button"
+            className="intro-footer-support-btn"
+            onClick={() => setInfoOpen(true)}
+          >
+            Info &amp; Support
+          </button>
+        </p>
       </footer>
 
       <OfflineIndicator />
+      <InfoModal open={infoOpen} onClose={() => setInfoOpen(false)} />
 
       <style>{`
         .intro-shell {
@@ -195,6 +264,41 @@ export const IntroPage = memo(function IntroPage({
           align-items: center;
           justify-content: space-between;
           gap: 0.75rem;
+          max-width: 680px;
+          margin: 0 auto;
+        }
+        .intro-error-copy {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 0.55rem 0.75rem;
+        }
+        .intro-error-newtab {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          padding: 0.3rem 0.65rem;
+          border-radius: 8px;
+          background: rgba(167, 139, 250, 0.24);
+          border: 1px solid rgba(167, 139, 250, 0.45);
+          color: #f3e8ff;
+          font-size: 0.78rem;
+          font-weight: 600;
+          white-space: nowrap;
+          text-decoration: none;
+          transition: background 0.18s;
+        }
+        .intro-error-newtab:hover {
+          background: rgba(167, 139, 250, 0.38);
+        }
+        .intro-newtab-notice {
+          padding: 0.7rem 1rem;
+          border-radius: 12px;
+          background: rgba(167, 139, 250, 0.14);
+          border: 1px solid rgba(167, 139, 250, 0.35);
+          color: #e9d5ff;
+          font-size: 0.84rem;
+          text-align: center;
           max-width: 640px;
           margin: 0 auto;
         }
@@ -202,6 +306,7 @@ export const IntroPage = memo(function IntroPage({
           color: inherit;
           opacity: 0.75;
           padding: 4px;
+          flex-shrink: 0;
         }
         .intro-error-banner button:hover {
           opacity: 1;
@@ -309,6 +414,29 @@ export const IntroPage = memo(function IntroPage({
           font-size: 0.82rem;
           color: var(--muted);
         }
+        .intro-newtab-note {
+          margin-top: 0.55rem;
+          font-size: 0.78rem;
+          color: var(--muted);
+          opacity: 0.82;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.35rem;
+          flex-wrap: wrap;
+        }
+        .intro-newtab-link {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.25rem;
+          color: var(--accent-2);
+          font-weight: 500;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+        .intro-newtab-link:hover {
+          color: #ddd6fe;
+        }
         .intro-pillars {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -353,8 +481,17 @@ export const IntroPage = memo(function IntroPage({
         .intro-footer-credits {
           font-size: 0.74rem;
           color: var(--muted);
-          opacity: 0.62;
+          opacity: 0.72;
           letter-spacing: 0.01em;
+        }
+        .intro-footer-support-btn {
+          color: var(--accent-2);
+          font-size: inherit;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+        .intro-footer-support-btn:hover {
+          color: #ddd6fe;
         }
         @media (max-width: 820px) {
           .intro-pillars {

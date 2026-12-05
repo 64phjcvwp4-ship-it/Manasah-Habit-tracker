@@ -29,6 +29,7 @@ import {
   type Habit,
   type HabitCategory,
 } from '../lib/habits'
+import { NewUserGuide } from './NewUserGuide'
 import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
 
 export const HabitBoard = memo(function HabitBoard({
@@ -43,6 +44,8 @@ export const HabitBoard = memo(function HabitBoard({
   onStartTimer,
   onEdit,
   onDelete,
+  onStartCreate,
+  onPickStarter,
 }: {
   habits: Habit[]
   activeTimer?: ActiveHabitTimer | null
@@ -64,6 +67,12 @@ export const HabitBoard = memo(function HabitBoard({
     }
   ) => void
   onDelete?: (id: string) => void
+  onStartCreate?: () => void
+  onPickStarter?: (starter: {
+    name: string
+    category: HabitCategory
+    targetDaysPerWeek: number
+  }) => void
 }) {
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
   const [selectedTag, setSelectedTag] = useState<string>('All')
@@ -688,6 +697,15 @@ export const HabitBoard = memo(function HabitBoard({
           </form>
         </div>
       </div>
+    )
+  }
+
+  if (habits.length === 0) {
+    return (
+      <NewUserGuide
+        onStartCreate={onStartCreate ?? (() => {})}
+        onPickStarter={onPickStarter}
+      />
     )
   }
 

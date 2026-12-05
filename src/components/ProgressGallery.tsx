@@ -183,7 +183,87 @@ export const ProgressGallery = memo(function ProgressGallery({ habits }: { habit
     [habits]
   )
 
-  if (items.length === 0) return null
+  if (items.length === 0) {
+    return (
+      <div className="progress-empty-preview glass">
+        <div className="progress-empty-visual" aria-hidden="true">
+          <div className="progress-empty-grid">
+            {Array.from({ length: 56 }, (_, idx) => (
+              <span
+                key={idx}
+                className={`progress-empty-cell ${idx % 11 === 0 ? 'hint-1' : idx % 17 === 0 ? 'hint-2' : ''}`}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="progress-empty-copy">
+          <h3>Your progress gallery lights up as you check in</h3>
+          <p>
+            Once you add a habit and log check-ins, this space fills with your 16-week consistency heatmap,
+            per-habit streak cards, and weekly goal breakdowns.
+          </p>
+        </div>
+
+        <style>{`
+          .progress-empty-preview {
+            padding: 1.5rem;
+            border-radius: 20px;
+            display: grid;
+            grid-template-columns: auto 1fr;
+            align-items: center;
+            gap: 1.5rem;
+            background: rgba(18, 15, 28, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+          }
+          .progress-empty-grid {
+            display: grid;
+            grid-template-columns: repeat(14, 12px);
+            gap: 5px;
+            padding: 0.85rem;
+            border-radius: 14px;
+            background: rgba(9, 6, 18, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+          }
+          .progress-empty-cell {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.06);
+          }
+          .progress-empty-cell.hint-1 {
+            background: rgba(167, 139, 250, 0.24);
+          }
+          .progress-empty-cell.hint-2 {
+            background: rgba(52, 211, 153, 0.24);
+          }
+          .progress-empty-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+          }
+          .progress-empty-copy h3 {
+            font-size: 1.08rem;
+            font-weight: 600;
+            color: var(--text);
+          }
+          .progress-empty-copy p {
+            font-size: 0.88rem;
+            line-height: 1.55;
+            color: var(--muted);
+            max-width: 520px;
+          }
+          @media (max-width: 720px) {
+            .progress-empty-preview {
+              grid-template-columns: 1fr;
+            }
+            .progress-empty-grid {
+              width: fit-content;
+            }
+          }
+        `}</style>
+      </div>
+    )
+  }
 
   return (
     <div className="progress-gallery-wrap">

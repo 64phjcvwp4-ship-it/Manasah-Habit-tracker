@@ -3,7 +3,6 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -89,7 +88,6 @@ export function useHabits() {
   const [cloudLoading, setCloudLoading] = useState(false)
   const [todayKey, setTodayKey] = useState<string>(() => getTodayDateKey())
   const [fatalError, setFatalError] = useState<Error | null>(null)
-  const seededUidRef = useRef<string | null>(null)
   const rolledOverRef = useRef<Set<string>>(new Set())
 
   if (fatalError) {
@@ -130,7 +128,6 @@ export function useHabits() {
       setCloudHabits([])
       setCloudLoading(false)
       if (!user) {
-        seededUidRef.current = null
         rolledOverRef.current.clear()
       }
       return
@@ -143,66 +140,6 @@ export function useHabits() {
     const habitsQuery = query(habitsCol, where('ownerId', '==', uid))
 
     setCloudLoading(true)
-
-    const seedIfEmpty = async () => {
-      if (seededUidRef.current === uid) return
-      seededUidRef.current = uid
-
-      try {
-        const existingSnap = await getDocs(habitsQuery)
-        if (!active || !existingSnap.empty) return
-
-        const initialHabits = loadLocalHabits()
-        for (let i = 0; i < initialHabits.length; i++) {
-          const sanitized = sanitizeHabit(initialHabits[i], i, todayKey)
-          const docPath = `${habitsPath}/${sanitized.id}`
-          const basePayload = {
-            ownerId: uid,
-            name: sanitized.name,
-            category: sanitized.category,
-            streak: sanitized.streak,
-            streakFreeze: Math.min(VALIDATION_LIMITS.MAX_CREATE_FREEZE_TOKENS, sanitized.streakFreeze),
-            frozenToday: Boolean(sanitized.frozenToday),
-            completedToday: Boolean(sanitized.completedToday),
-            history: sanitized.history,
-            notes: sanitized.notes,
-            tags: sanitized.tags,
-            lastActiveDate: sanitized.lastActiveDate,
-            reminderTime: sanitized.reminderTime ?? '',
-            color: sanitized.color,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          }
-          patchExtendedMeta(uid, sanitized.id, {
-            targetDaysPerWeek: sanitized.targetDaysPerWeek,
-            completedDates: sanitized.completedDates,
-          })
-          try {
-            await setDoc(doc(db, 'users', uid, 'habits', sanitized.id), {
-              ...basePayload,
-              targetDaysPerWeek: sanitizeWeeklyTarget(sanitized.targetDaysPerWeek),
-              completedDates: sanitizeCompletedDates(sanitized.completedDates),
-            })
-          } catch (err) {
-            if (isPermissionDeniedError(err)) {
-              try {
-                await setDoc(doc(db, 'users', uid, 'habits', sanitized.id), basePayload)
-              } catch (fallbackErr) {
-                handleFirestoreError(fallbackErr, OperationType.CREATE, docPath)
-              }
-            } else {
-              handleFirestoreError(err, OperationType.CREATE, docPath)
-            }
-          }
-        }
-      } catch (err) {
-        if (active) {
-          setFatalError(err instanceof Error ? err : new Error(String(err)))
-        }
-      }
-    }
-
-    void seedIfEmpty()
 
     const unsubscribe = onSnapshot(
       habitsQuery,

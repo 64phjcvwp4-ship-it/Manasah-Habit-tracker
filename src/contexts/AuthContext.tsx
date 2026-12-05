@@ -3,6 +3,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -34,12 +36,39 @@ interface AuthContextValue {
   accountReady: boolean
   signingIn: boolean
   authError: string | null
+  suggestNewTab: boolean
+  openedInNewTab: boolean
+  newTabSignInUrl: string
   clearAuthError: () => void
   signInWithGoogle: () => Promise<void>
   signOutUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+
+function buildNewTabSignInUrl(): string {
+  try {
+    const url = new URL(window.location.href)
+    url.searchParams.set('signin', 'newtab')
+    return url.toString()
+  } catch {
+    return '?signin=newtab'
+  }
+}
+
+function consumeNewTabSignInFlag(): boolean {
+  try {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('signin') === 'newtab') {
+      url.searchParams.delete('signin')
+      window.history.replaceState({}, '', url.toString())
+      return true
+    }
+  } catch {
+    // ignore URL parsing errors
+  }
+  return false
+}
 
 function sanitizeDisplayName(user: User): string {
   const raw = (user.displayName || user.email?.split('@')[0] || 'Maloxie Member').trim()
@@ -62,7 +91,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [accountReady, setAccountReady] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
+  const [suggestNewTab, setSuggestNewTab] = useState(false)
+  const [openedInNewTab, setOpenedInNewTab] = useState<boolean>(() => consumeNewTabSignInFlag())
   const [fatalError, setFatalError] = useState<Error | null>(null)
+  const attemptsRef = useRef(0)
+
+  const newTabSignInUrl = useMemo(() => buildNewTabSignInUrl(), [])
 
   if (fatalError) {
     throw fatalError
@@ -87,7 +121,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
 
+      attemptsRef.current = 0
+      setSuggestNewTab(false)
+      setOpenedInNewTab(false)
+      setSigningIn(false)
       setAccountReady(false)
+
+      try {
+        if ('BroadcastChannel' in window) {
+          const channel = new BroadcastChannel('maloxie-auth')
+          channel.postMessage({ type: 'signed-in', uid: nextUser.uid })
+          channel.close()
+        }
+      } catch {
+        // ignore BroadcastChannel errors
+      }
+
       const uid = nextUser.uid
       const displayName = sanitizeDisplayName(nextUser)
       const userPath = `users/${uid}`
@@ -182,7 +231,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // If user completed sign-in in a newly opened tab, reload/sync auth state if supported
+  useEffect(() => {
+    if (!('BroadcastChannel' in window)) return
+    let channel: BroadcastChannel | null = null
+    try {
+      channel = new BroadcastChannel('maloxie-auth')
+      channel.onmessage = event => {
+        if (event.data?.type === 'signed-in' && !auth.currentUser) {
+          void auth.authStateReady().then(() => {
+            if (auth.currentUser) {
+              setUser(auth.currentUser)
+            }
+          })
+        }
+      }
+    } catch {
+      // ignore BroadcastChannel errors
+    }
+    return () => {
+      channel?.close()
+    }
+  }, [])
+
+  // Offer new-tab escape hatch automatically if sign-in stays pending
+  useEffect(() => {
+    if (!signingIn) return
+    const suggestTimer = window.setTimeout(() => {
+      setSuggestNewTab(true)
+    }, 5000)
+    const resetTimer = window.setTimeout(() => {
+      setSigningIn(false)
+      setSuggestNewTab(true)
+    }, 20000)
+    return () => {
+      window.clearTimeout(suggestTimer)
+      window.clearTimeout(resetTimer)
+    }
+  }, [signingIn])
+
   const signInWithGoogle = useCallback(async () => {
+    attemptsRef.current += 1
+    if (attemptsRef.current >= 2) {
+      setSuggestNewTab(true)
+    }
+
     setSigningIn(true)
     setAuthError(null)
     try {
@@ -190,10 +283,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: string }).code) : ''
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError(null)
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError('Sign-in popup was blocked by your browser. Please allow popups and try again.')
+        if (attemptsRef.current >= 2) {
+          setSuggestNewTab(true)
+          setAuthError('Sign-in popup did not finish. Try opening sign-in in a new tab instead.')
+        } else {
+          setAuthError(null)
+        }
+      } else if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/web-storage-unsupported'
+      ) {
+        setSuggestNewTab(true)
+        setAuthError('Sign-in popup was blocked in this view. Open sign-in in a new tab to continue.')
       } else {
+        setSuggestNewTab(true)
         setAuthError(err instanceof Error ? err.message : 'Unable to sign in right now.')
       }
     } finally {
@@ -203,6 +307,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOutUser = useCallback(async () => {
     setAuthError(null)
+    attemptsRef.current = 0
+    setSuggestNewTab(false)
     try {
       await signOut(auth)
     } catch (err) {
@@ -220,6 +326,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         accountReady,
         signingIn,
         authError,
+        suggestNewTab,
+        openedInNewTab,
+        newTabSignInUrl,
         clearAuthError,
         signInWithGoogle,
         signOutUser,
