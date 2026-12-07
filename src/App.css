@@ -230,34 +230,6 @@
   background: rgba(167, 139, 250, 0.16);
   border-color: rgba(167, 139, 250, 0.48);
 }
-.sync-signin-btn {
-  padding: 0.48rem 0.9rem;
-  border-radius: 10px;
-  background: rgba(167, 139, 250, 0.2);
-  border: 1px solid rgba(167, 139, 250, 0.45);
-  color: var(--text);
-  font-size: 0.82rem;
-  font-weight: 600;
-  transition: background 0.18s;
-}
-.sync-signin-btn:hover:not(:disabled) {
-  background: rgba(167, 139, 250, 0.32);
-}
-.sync-exit-demo-btn {
-  padding: 0.48rem 0.85rem;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: color 0.18s, background 0.18s;
-}
-.sync-exit-demo-btn:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.1);
-}
 .sync-dismiss-btn {
   padding: 0.35rem;
   border-radius: 8px;
@@ -292,23 +264,6 @@
   margin-bottom: 1.75rem;
   max-width: 480px;
 }
-.add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.55rem 1rem;
-  border-radius: 12px;
-  background: rgba(167, 139, 250, 0.15);
-  border: 1px solid rgba(167, 139, 250, 0.3);
-  color: var(--accent-2);
-  font-weight: 500;
-  font-size: 0.9rem;
-  transition: background 0.2s, transform 0.15s;
-}
-.add-btn:hover {
-  background: rgba(167, 139, 250, 0.25);
-  transform: translateY(-1px);
-}
 .add-habit-form {
   display: flex;
   gap: 0.65rem;
@@ -339,19 +294,6 @@
   color: var(--text);
   font-size: 0.88rem;
   outline: none;
-}
-.add-submit-btn {
-  padding: 0.55rem 1.05rem;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #0a0014;
-  font-weight: 600;
-  font-size: 0.88rem;
-  transition: opacity 0.2s;
-}
-.add-submit-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 .add-reminder-field {
   display: inline-flex;
@@ -412,36 +354,6 @@
   gap: 0.45rem;
   flex-shrink: 0;
   flex-wrap: wrap;
-}
-.reminder-enable-btn {
-  padding: 0.36rem 0.75rem;
-  border-radius: 9px;
-  background: rgba(167, 139, 250, 0.2);
-  border: 1px solid rgba(167, 139, 250, 0.45);
-  color: var(--text);
-  font-size: 0.78rem;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background 0.18s;
-}
-.reminder-enable-btn:hover {
-  background: rgba(167, 139, 250, 0.32);
-}
-.reminder-test-btn {
-  padding: 0.36rem 0.72rem;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: color 0.18s, border-color 0.18s, background 0.18s;
-}
-.reminder-test-btn:hover {
-  color: var(--text);
-  border-color: rgba(167, 139, 250, 0.35);
-  background: rgba(255, 255, 255, 0.09);
 }
 
 /* FOOTER */
