@@ -72,6 +72,7 @@ export function InfoModal({
               <li>Create daily or weekly goals (1–7 days/week) and tap any habit card to check in.</li>
               <li>Use Freeze Tokens on rest days so your streak stays protected without breaking momentum.</li>
               <li>Start a Focus Timer or set daily reminder times for browser and background alerts.</li>
+              <li>Install on your phone: tap <strong>Install</strong> in the header, or open Chrome <strong>⋮ → Add to Home screen</strong> (Android) / Safari <strong>Share → Add to Home Screen</strong> (iPhone/iPad).</li>
             </ul>
           </div>
 
