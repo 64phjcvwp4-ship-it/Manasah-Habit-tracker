@@ -24,6 +24,7 @@ import {
 import {
   auth,
   db,
+  ensurePersistentAuth,
   googleProvider,
   handleFirestoreError,
   OperationType,
@@ -41,6 +42,7 @@ interface AuthContextValue {
   newTabSignInUrl: string
   clearAuthError: () => void
   signInWithGoogle: () => Promise<void>
+  switchAccount: () => Promise<void>
   signOutUser: () => Promise<void>
 }
 
@@ -104,11 +106,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true
+    let hydrated = false
+
+    void auth.authStateReady().then(() => {
+      hydrated = true
+      if (!active) return
+      setUser(auth.currentUser)
+      setAuthReady(true)
+    })
 
     const unsubscribe = onAuthStateChanged(auth, async nextUser => {
       if (!active) return
       setUser(nextUser)
-      setAuthReady(true)
+      if (hydrated || nextUser) {
+        setAuthReady(true)
+      }
 
       if (!nextUser) {
         setAccountReady(false)
@@ -231,18 +243,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // If user completed sign-in in a newly opened tab, reload/sync auth state if supported
+  // Sync sign-in, account switch, or sign-out across open tabs
   useEffect(() => {
     if (!('BroadcastChannel' in window)) return
     let channel: BroadcastChannel | null = null
     try {
       channel = new BroadcastChannel('maloxie-auth')
       channel.onmessage = event => {
-        if (event.data?.type === 'signed-in' && !auth.currentUser) {
+        if (event.data?.type === 'signed-in' && event.data?.uid !== auth.currentUser?.uid) {
           void auth.authStateReady().then(() => {
-            if (auth.currentUser) {
-              setUser(auth.currentUser)
-            }
+            setUser(auth.currentUser)
+          })
+        } else if (event.data?.type === 'signed-out' && auth.currentUser) {
+          void auth.authStateReady().then(() => {
+            setUser(auth.currentUser)
           })
         }
       }
@@ -270,7 +284,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [signingIn])
 
-  const signInWithGoogle = useCallback(async () => {
+  const runGoogleAuthPopup = useCallback(async (isSwitch: boolean) => {
     attemptsRef.current += 1
     if (attemptsRef.current >= 2) {
       setSuggestNewTab(true)
@@ -279,11 +293,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSigningIn(true)
     setAuthError(null)
     try {
+      await ensurePersistentAuth()
       await signInWithPopup(auth, googleProvider)
     } catch (err) {
       const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: string }).code) : ''
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        if (attemptsRef.current >= 2) {
+        if (!isSwitch && attemptsRef.current >= 2) {
           setSuggestNewTab(true)
           setAuthError('Sign-in popup did not finish. Try opening sign-in in a new tab instead.')
         } else {
@@ -305,12 +320,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const signInWithGoogle = useCallback(async () => {
+    await runGoogleAuthPopup(false)
+  }, [runGoogleAuthPopup])
+
+  const switchAccount = useCallback(async () => {
+    await runGoogleAuthPopup(true)
+  }, [runGoogleAuthPopup])
+
   const signOutUser = useCallback(async () => {
     setAuthError(null)
     attemptsRef.current = 0
     setSuggestNewTab(false)
     try {
       await signOut(auth)
+      try {
+        if ('BroadcastChannel' in window) {
+          const channel = new BroadcastChannel('maloxie-auth')
+          channel.postMessage({ type: 'signed-out' })
+          channel.close()
+        }
+      } catch {
+        // ignore BroadcastChannel errors
+      }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Unable to sign out.')
     }
@@ -331,6 +363,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         newTabSignInUrl,
         clearAuthError,
         signInWithGoogle,
+        switchAccount,
         signOutUser,
       }}
     >

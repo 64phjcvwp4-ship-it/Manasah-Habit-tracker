@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Cloud, LogIn, LogOut, User as UserIcon } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, Cloud, LogIn, LogOut, User as UserIcon } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { SoapBubbleButton } from './soap-bubble'
 
@@ -12,7 +12,7 @@ export function AccountMenu({
   totalStreak: number
   isCloudMode: boolean
 }) {
-  const { user, authReady, signingIn, signInWithGoogle, signOutUser } = useAuth()
+  const { user, authReady, signingIn, signInWithGoogle, switchAccount, signOutUser } = useAuth()
   const [open, setOpen] = useState(false)
   const [imgError, setImgError] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -128,20 +128,38 @@ export function AccountMenu({
             </div>
           </div>
 
-          <SoapBubbleButton
-            role="menuitem"
-            className="sb-btn-sm sb-btn-block account-signout-soap"
-            radius={12}
-            tint="rgba(248, 113, 113, 0.24)"
-            soapColor="#fca5a5"
-            onClick={() => {
-              setOpen(false)
-              void signOutUser()
-            }}
-          >
-            <LogOut size={14} />
-            <span>Sign out</span>
-          </SoapBubbleButton>
+          <div className="account-actions">
+            <SoapBubbleButton
+              role="menuitem"
+              className="sb-btn-sm sb-btn-block"
+              radius={12}
+              tint="rgba(167, 139, 250, 0.22)"
+              soapColor="#c4b5fd"
+              disabled={signingIn}
+              onClick={() => {
+                setOpen(false)
+                void switchAccount()
+              }}
+            >
+              <ArrowLeftRight size={14} />
+              <span>{signingIn ? 'Switching…' : 'Switch account'}</span>
+            </SoapBubbleButton>
+
+            <SoapBubbleButton
+              role="menuitem"
+              className="sb-btn-sm sb-btn-block account-signout-soap"
+              radius={12}
+              tint="rgba(248, 113, 113, 0.24)"
+              soapColor="#fca5a5"
+              onClick={() => {
+                setOpen(false)
+                void signOutUser()
+              }}
+            >
+              <LogOut size={14} />
+              <span>Sign out</span>
+            </SoapBubbleButton>
+          </div>
         </div>
       )}
 
@@ -149,23 +167,10 @@ export function AccountMenu({
         .account-menu-wrap {
           position: relative;
         }
-        .account-trigger {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.5rem;
-          padding: 0.35rem 0.65rem 0.35rem 0.4rem;
-          border-radius: 12px;
-          background: rgba(255, 255, 255, 0.06);
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          color: var(--text);
-          font-size: 0.84rem;
-          font-weight: 500;
-          white-space: nowrap;
-          transition: border-color 0.18s, background 0.18s;
-        }
-        .account-trigger:hover {
-          border-color: rgba(167, 139, 250, 0.45);
-          background: rgba(255, 255, 255, 0.09);
+        .account-actions {
+          display: flex;
+          flex-direction: column;
+          gap: 0.45rem;
         }
         .account-avatar,
         .account-avatar-fallback {
@@ -273,24 +278,6 @@ export function AccountMenu({
         .account-metrics span {
           font-size: 0.72rem;
           color: var(--muted);
-        }
-        .account-signout-btn {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.45rem;
-          width: 100%;
-          padding: 0.55rem 0.85rem;
-          border-radius: 10px;
-          background: rgba(248, 113, 113, 0.12);
-          border: 1px solid rgba(248, 113, 113, 0.28);
-          color: #fca5a5;
-          font-size: 0.82rem;
-          font-weight: 600;
-          transition: background 0.18s;
-        }
-        .account-signout-btn:hover {
-          background: rgba(248, 113, 113, 0.2);
         }
         @media (max-width: 640px) {
           .account-name {

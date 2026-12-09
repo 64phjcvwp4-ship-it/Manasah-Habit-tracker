@@ -1,5 +1,13 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth, GoogleAuthProvider } from 'firebase/auth'
+import {
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  getAuth,
+  GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  setPersistence,
+} from 'firebase/auth'
 import {
   doc,
   getDocFromServer,
@@ -28,13 +36,36 @@ function initDb() {
   }
 }
 
+function initAuth() {
+  try {
+    return initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    })
+  } catch {
+    return getAuth(app)
+  }
+}
+
 export const db = initDb()
-export const auth = getAuth(app)
+export const auth = initAuth()
 export const googleProvider = new GoogleAuthProvider()
 
 googleProvider.setCustomParameters({
   prompt: 'select_account',
 })
+
+export async function ensurePersistentAuth(): Promise<void> {
+  try {
+    await setPersistence(auth, indexedDBLocalPersistence)
+  } catch {
+    try {
+      await setPersistence(auth, browserLocalPersistence)
+    } catch {
+      // Fall back to default Auth persistence if browser restricts storage
+    }
+  }
+}
 
 // Synchronized validation boundaries from firebase-blueprint.json
 export const VALIDATION_LIMITS = {
