@@ -8,7 +8,8 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import type { Habit } from '../App'
-import { formatWeeklyTargetLabel, getHabitCompletedInWeek, getHabitWeeklyTarget } from '../lib/habits'
+import { useLanguage } from '../contexts/LanguageContext'
+import { getHabitCompletedInWeek, getHabitWeeklyTarget } from '../lib/habits'
 import AccordionGallery from './AccordionGallery.jsx'
 import { HabitCalendarHeatmap } from './HabitCalendarHeatmap'
 import { WeeklySummary } from './WeeklySummary'
@@ -22,8 +23,12 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;')
 }
 
-function buildHabitCardSvg(habit: Habit): string {
-  const days = getLast7DayLabels()
+function buildHabitCardSvg(
+  habit: Habit,
+  days: { short: string; full: string }[],
+  headerText: string,
+  subTextFn: (pct: number) => string
+): string {
   const doneCount = habit.history.filter(Boolean).length
   const pct = Math.round((doneCount / habit.history.length) * 100)
 
@@ -36,7 +41,7 @@ function buildHabitCardSvg(habit: Habit): string {
       const opacity = done ? '0.95' : '0.55'
       return `
         <rect x="${x}" y="${y}" width="32" height="${h}" rx="8" fill="${fill}" opacity="${opacity}" />
-        <text x="${x + 16}" y="442" text-anchor="middle" fill="#a89bbf" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="600">${escapeXml(days[idx].short)}</text>
+        <text x="${x + 16}" y="442" text-anchor="middle" fill="#a89bbf" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600">${escapeXml(days[idx].short)}</text>
       `
     })
     .join('')
@@ -55,30 +60,15 @@ function buildHabitCardSvg(habit: Habit): string {
     </defs>
     <rect width="480" height="600" fill="url(#bg)" />
     <rect width="480" height="600" fill="url(#glow)" />
-    <text x="60" y="96" fill="${habit.color}" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="600" letter-spacing="2">7-DAY CONSISTENCY</text>
+    <text x="60" y="96" fill="${habit.color}" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="600" letter-spacing="2">${escapeXml(headerText)}</text>
     <text x="60" y="196" fill="#f4f0ff" font-family="Space Grotesk, system-ui, sans-serif" font-size="96" font-weight="700">${habit.streak}</text>
-    <text x="60" y="234" fill="#a89bbf" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="500">day streak · ${pct}% this week</text>
+    <text x="60" y="234" fill="#a89bbf" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="500">${escapeXml(subTextFn(pct))}</text>
     <line x1="60" y1="270" x2="420" y2="270" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
     ${bars}
     <text x="60" y="510" fill="#f4f0ff" font-family="Space Grotesk, system-ui, sans-serif" font-size="22" font-weight="600">${escapeXml(habit.name)}</text>
   </svg>`
 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
-}
-
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
-function getLast7DayLabels(): { short: string; full: string }[] {
-  const now = new Date()
-  return Array.from({ length: 7 }, (_, idx) => {
-    const offset = 6 - idx
-    const d = new Date(now)
-    d.setDate(now.getDate() - offset)
-    const dayName = WEEKDAYS[d.getDay()]
-    if (offset === 0) return { short: 'Today', full: `Today (${dayName})` }
-    if (offset === 1) return { short: dayName.slice(0, 1), full: `Yesterday (${dayName})` }
-    return { short: dayName.slice(0, 1), full: dayName }
-  })
 }
 
 type DayPoint = {
@@ -95,6 +85,8 @@ function HabitWeeklyChart({
   habit: Habit
   dayLabels: { short: string; full: string }[]
 }) {
+  const { t, formatWeeklyTarget } = useLanguage()
+
   const data: DayPoint[] = useMemo(
     () =>
       habit.history.map((done, idx) => ({
@@ -124,8 +116,8 @@ function HabitWeeklyChart({
       </div>
 
       <div className="weekly-chart-meta">
-        <span>{doneCount}/{weeklyTarget} ({formatWeeklyTargetLabel(weeklyTarget)})</span>
-        <span>{habit.streak}d streak</span>
+        <span>{doneCount}/{weeklyTarget} ({formatWeeklyTarget(weeklyTarget)})</span>
+        <span>{t.progress.streakShort(habit.streak)}</span>
       </div>
 
       <div className="weekly-chart-canvas">
@@ -147,7 +139,7 @@ function HabitWeeklyChart({
                   <div className="weekly-tooltip">
                     <strong>{point.fullDay}</strong>
                     <span style={{ color: point.completed ? habit.color : '#a89bbf' }}>
-                      {point.completed ? 'Completed' : 'Missed'}
+                      {point.completed ? t.progress.completed : t.progress.missed}
                     </span>
                   </div>
                 )
@@ -170,17 +162,35 @@ function HabitWeeklyChart({
 }
 
 export const ProgressGallery = memo(function ProgressGallery({ habits }: { habits: Habit[] }) {
-  const dayLabels = useMemo(() => getLast7DayLabels(), [])
+  const { t, formatWeekdayShort } = useLanguage()
+
+  const dayLabels = useMemo(() => {
+    const now = new Date()
+    return Array.from({ length: 7 }, (_, idx) => {
+      const offset = 6 - idx
+      const d = new Date(now)
+      d.setDate(now.getDate() - offset)
+      const dayName = formatWeekdayShort(d)
+      if (offset === 0) return { short: t.common.today, full: `${t.common.today} (${dayName})` }
+      if (offset === 1) return { short: dayName.slice(0, 2), full: `${t.common.yesterday} (${dayName})` }
+      return { short: dayName.slice(0, 2), full: dayName }
+    })
+  }, [formatWeekdayShort, t])
 
   const items = useMemo(
     () =>
       habits.map(h => ({
-        image: buildHabitCardSvg(h),
+        image: buildHabitCardSvg(
+          h,
+          dayLabels,
+          t.progress.svgConsistencyHeader,
+          t.progress.svgDayStreakWeek
+        ),
         label: `${h.name} · ${h.streak}d`,
         link: '',
-        alt: `${h.name} habit progress: ${h.streak} day streak`,
+        alt: `${h.name}: ${t.board.streakDays(h.streak)}`,
       })),
-    [habits]
+    [habits, dayLabels, t]
   )
 
   if (items.length === 0) {
@@ -197,11 +207,8 @@ export const ProgressGallery = memo(function ProgressGallery({ habits }: { habit
           </div>
         </div>
         <div className="progress-empty-copy">
-          <h3>Your progress gallery lights up as you check in</h3>
-          <p>
-            Once you add a habit and log check-ins, this space fills with your 16-week consistency heatmap,
-            per-habit streak cards, and weekly goal breakdowns.
-          </p>
+          <h3>{t.progress.emptyTitle}</h3>
+          <p>{t.progress.emptyDesc}</p>
         </div>
 
         <style>{`
@@ -287,8 +294,8 @@ export const ProgressGallery = memo(function ProgressGallery({ habits }: { habit
 
       <div className="weekly-charts-block">
         <div className="weekly-charts-header">
-          <h3>Last 7 days activity</h3>
-          <span>Per-habit consistency</span>
+          <h3>{t.progress.last7Title}</h3>
+          <span>{t.progress.perHabitConsistency}</span>
         </div>
         <div className="weekly-charts-grid">
           {habits.map(habit => (

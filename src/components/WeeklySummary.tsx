@@ -1,9 +1,12 @@
 import { useMemo } from 'react'
 import { Award, TrendingUp } from 'lucide-react'
 import type { Habit } from '../App'
+import { useLanguage } from '../contexts/LanguageContext'
 import { getHabitCompletedInWeek, getHabitWeeklyTarget } from '../lib/habits'
 
 export function WeeklySummary({ habits }: { habits: Habit[] }) {
+  const { t } = useLanguage()
+
   const summary = useMemo(() => {
     if (habits.length === 0) {
       return {
@@ -62,15 +65,15 @@ export function WeeklySummary({ habits }: { habits: Habit[] }) {
   if (habits.length === 0) return null
 
   return (
-    <div className="weekly-summary-grid" aria-label="Weekly summary">
+    <div className="weekly-summary-grid" aria-label={t.progress.summaryAria}>
       <div className="summary-card glass">
         <div className="summary-top">
           <span className="summary-label">
             <TrendingUp size={15} />
-            Weekly goal pace
+            {t.progress.weeklyGoalPace}
           </span>
           <span className="summary-meta">
-            {summary.totalCompleted}/{summary.totalSlots} target check-ins
+            {t.progress.targetCheckIns(summary.totalCompleted, summary.totalSlots)}
           </span>
         </div>
         <div className="summary-value">{summary.completionPct}%</div>
@@ -93,11 +96,11 @@ export function WeeklySummary({ habits }: { habits: Habit[] }) {
         <div className="summary-top">
           <span className="summary-label top-label">
             <Award size={15} />
-            Top-performing habit
+            {t.progress.topHabit}
           </span>
           {summary.topHabit && (
             <span className="summary-meta">
-              {summary.topCompleted}/{summary.topTarget} this wk · {summary.topHabit.streak}d streak
+              {t.progress.thisWeekMeta(summary.topCompleted, summary.topTarget, summary.topHabit.streak)}
             </span>
           )}
         </div>
@@ -109,7 +112,7 @@ export function WeeklySummary({ habits }: { habits: Habit[] }) {
               <span className="top-pct">{summary.topPct}%</span>
             </>
           ) : (
-            <span className="summary-meta">No activity yet</span>
+            <span className="summary-meta">{t.progress.noActivity}</span>
           )}
         </div>
       </div>

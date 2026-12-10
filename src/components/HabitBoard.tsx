@@ -19,8 +19,6 @@ import {
 import { VALIDATION_LIMITS } from '../firebase'
 import { formatTimerClock, type ActiveHabitTimer } from '../hooks/useHabitTimer'
 import {
-  formatReminderTime,
-  formatWeeklyTargetLabel,
   getHabitCompletedInWeek,
   getHabitWeeklyTarget,
   HABIT_CATEGORIES,
@@ -29,6 +27,7 @@ import {
   type Habit,
   type HabitCategory,
 } from '../lib/habits'
+import { useLanguage } from '../contexts/LanguageContext'
 import { NewUserGuide } from './NewUserGuide'
 import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
 
@@ -74,6 +73,8 @@ export const HabitBoard = memo(function HabitBoard({
     targetDaysPerWeek: number
   }) => void
 }) {
+  const { t, translateCategory, formatWeeklyTarget, formatWeeklyTargetOption, formatTime } =
+    useLanguage()
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
   const [selectedTag, setSelectedTag] = useState<string>('All')
   const [searchQuery, setSearchQuery] = useState<string>('')
@@ -221,13 +222,13 @@ export const HabitBoard = memo(function HabitBoard({
     const isPickingReminder = reminderPickerId === h.id
     const isPickingTimer = timerPickerId === h.id
     const isTimerForHabit = activeTimer?.habitId === h.id
-    const reminderLabel = formatReminderTime(h.reminderTime)
+    const reminderLabel = formatTime(h.reminderTime)
     const showAllNotes = Boolean(expandedNotes[h.id])
     const visibleNotes = showAllNotes ? h.notes : h.notes.slice(-2)
     const hiddenCount = h.notes.length - visibleNotes.length
     const weeklyTarget = getHabitWeeklyTarget(h)
     const completedThisWeek = getHabitCompletedInWeek(h)
-    const scheduleLabel = formatWeeklyTargetLabel(weeklyTarget)
+    const scheduleLabel = formatWeeklyTarget(weeklyTarget)
     const weeklyGoalMet = completedThisWeek >= weeklyTarget
 
     return (
@@ -239,14 +240,14 @@ export const HabitBoard = memo(function HabitBoard({
         {isEditing ? (
           <form className="habit-edit-panel" onSubmit={e => handleEditSubmit(e, h.id)}>
             <div className="edit-panel-header">
-              <span>Edit habit</span>
+              <span>{t.board.editHabit}</span>
               <SoapBubbleIconButton
                 className="sb-icon-sm"
                 radius={8}
                 tint="rgba(255, 255, 255, 0.05)"
                 oilOpacity={0.4}
                 onClick={() => setEditingId(null)}
-                aria-label="Cancel editing"
+                aria-label={t.board.cancelEdit}
               >
                 <X size={14} />
               </SoapBubbleIconButton>
@@ -256,8 +257,8 @@ export const HabitBoard = memo(function HabitBoard({
               value={editDraft.name}
               maxLength={VALIDATION_LIMITS.MAX_HABIT_NAME_LENGTH}
               onChange={e => setEditDraft(prev => ({ ...prev, name: e.target.value }))}
-              placeholder="Habit name"
-              aria-label="Edit habit name"
+              placeholder={t.board.habitNamePlaceholder}
+              aria-label={t.board.editNameAria}
               autoFocus
             />
             <select
@@ -265,11 +266,11 @@ export const HabitBoard = memo(function HabitBoard({
               onChange={e =>
                 setEditDraft(prev => ({ ...prev, category: e.target.value as HabitCategory }))
               }
-              aria-label="Edit habit category"
+              aria-label={t.board.editCategoryAria}
             >
               {HABIT_CATEGORIES.map(cat => (
                 <option key={cat} value={cat}>
-                  {cat}
+                  {translateCategory(cat)}
                 </option>
               ))}
             </select>
@@ -278,15 +279,15 @@ export const HabitBoard = memo(function HabitBoard({
               onChange={e =>
                 setEditDraft(prev => ({ ...prev, targetDaysPerWeek: Number(e.target.value) || 7 }))
               }
-              aria-label="Edit weekly schedule goal"
+              aria-label={t.board.editGoalAria}
             >
               {WEEKLY_TARGET_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {formatWeeklyTargetOption(opt.value)}
                 </option>
               ))}
             </select>
-            <div className="edit-color-row" role="radiogroup" aria-label="Habit accent color">
+            <div className="edit-color-row" role="radiogroup" aria-label={t.board.accentColorAria}>
               {HABIT_PALETTE.map(color => (
                 <button
                   key={color}
@@ -296,28 +297,28 @@ export const HabitBoard = memo(function HabitBoard({
                   className={`color-swatch ${editDraft.color === color ? 'selected' : ''}`}
                   style={{ background: color }}
                   onClick={() => setEditDraft(prev => ({ ...prev, color }))}
-                  aria-label={`Select color ${color}`}
+                  aria-label={t.board.selectColor(color)}
                 />
               ))}
             </div>
             <div className="edit-reminder-row">
-              <label htmlFor={`edit-reminder-${h.id}`}>Daily reminder</label>
+              <label htmlFor={`edit-reminder-${h.id}`}>{t.board.dailyReminder}</label>
               <div className="edit-reminder-controls">
                 <input
                   id={`edit-reminder-${h.id}`}
                   type="time"
                   value={editDraft.reminderTime}
                   onChange={e => setEditDraft(prev => ({ ...prev, reminderTime: e.target.value }))}
-                  aria-label="Edit daily reminder time"
+                  aria-label={t.board.editReminderAria}
                 />
                 {editDraft.reminderTime && (
                   <button
                     type="button"
                     className="edit-clear-time"
                     onClick={() => setEditDraft(prev => ({ ...prev, reminderTime: '' }))}
-                    title="Clear reminder"
+                    title={t.board.clearReminder}
                   >
-                    Clear
+                    {t.common.clear}
                   </button>
                 )}
               </div>
@@ -331,7 +332,7 @@ export const HabitBoard = memo(function HabitBoard({
                 style={{ color: 'var(--muted)' }}
                 onClick={() => setEditingId(null)}
               >
-                Cancel
+                {t.common.cancel}
               </SoapBubbleButton>
               <SoapBubbleButton
                 type="submit"
@@ -341,7 +342,7 @@ export const HabitBoard = memo(function HabitBoard({
                 soapColor="#c4b5fd"
                 disabled={!editDraft.name.trim()}
               >
-                Save
+                {t.common.save}
               </SoapBubbleButton>
             </div>
           </form>
@@ -355,7 +356,7 @@ export const HabitBoard = memo(function HabitBoard({
             <div className="habit-top">
               <div className="habit-title-wrap">
                 <div className="habit-eyebrow-row">
-                  <span className="habit-category">{h.category || 'Other'}</span>
+                  <span className="habit-category">{translateCategory(h.category || 'Other')}</span>
                   <span className={`habit-schedule-pill ${weeklyGoalMet ? 'met' : ''}`}>
                     {scheduleLabel} · {completedThisWeek}/{weeklyTarget}
                   </span>
@@ -368,8 +369,8 @@ export const HabitBoard = memo(function HabitBoard({
             </div>
 
             <div className="habit-meta">
-              <span className="streak">{h.streak} day streak</span>
-              <div className="dots" aria-label="Last 7 days">
+              <span className="streak">{t.board.streakDays(h.streak)}</span>
+              <div className="dots" aria-label={t.board.last7DaysAria}>
                 {h.history.map((d, i) => (
                   <span key={i} className={`dot ${d ? 'filled' : ''}`} />
                 ))}
@@ -379,18 +380,16 @@ export const HabitBoard = memo(function HabitBoard({
         )}
 
         <div className="habit-freeze-row">
-          <span className="token-count" title="Remaining streak freeze tokens">
+          <span className="token-count" title={t.board.tokensTooltip}>
             <Snowflake size={13} />
-            <span>
-              {h.streakFreeze} {h.streakFreeze === 1 ? 'token' : 'tokens'}
-            </span>
+            <span>{t.board.tokenCount(h.streakFreeze)}</span>
           </span>
 
           <div className="habit-row-actions">
             {h.frozenToday ? (
               <span className="frozen-badge">
                 <ShieldCheck size={13} />
-                Streak frozen today
+                {t.board.frozenToday}
               </span>
             ) : (
               <SoapBubbleButton
@@ -403,14 +402,14 @@ export const HabitBoard = memo(function HabitBoard({
                 disabled={!canUseToken}
                 title={
                   h.completedToday
-                    ? 'Already completed today'
+                    ? t.board.alreadyDoneTitle
                     : h.streakFreeze <= 0
-                      ? 'No freeze tokens left'
-                      : 'Use 1 streak freeze token to protect your streak today'
+                      ? t.board.noTokensTitle
+                      : t.board.useTokenTitle
                 }
               >
                 <Snowflake size={13} />
-                <span>Use Token</span>
+                <span>{t.board.useToken}</span>
               </SoapBubbleButton>
             )}
 
@@ -426,11 +425,11 @@ export const HabitBoard = memo(function HabitBoard({
                 }}
                 onClick={() => openTimerPicker(h)}
                 aria-expanded={isPickingTimer}
-                aria-label={`Start focus timer for ${h.name}`}
-                title="Start focus timer with completion alert"
+                aria-label={t.board.startTimerAria(h.name)}
+                title={t.board.startTimerTitle}
               >
                 <Timer size={12} />
-                <span>{isTimerForHabit && activeTimer ? formatTimerClock(activeTimer.remainingSec) : 'Timer'}</span>
+                <span>{isTimerForHabit && activeTimer ? formatTimerClock(activeTimer.remainingSec) : t.board.timerBtn}</span>
               </SoapBubbleButton>
             )}
 
@@ -445,13 +444,13 @@ export const HabitBoard = memo(function HabitBoard({
                 aria-expanded={isPickingReminder}
                 aria-label={
                   reminderLabel
-                    ? `Daily reminder at ${reminderLabel} for ${h.name}`
-                    : `Set daily reminder for ${h.name}`
+                    ? t.board.reminderAtAria(reminderLabel, h.name)
+                    : t.board.setReminderAria(h.name)
                 }
-                title={reminderLabel ? `Daily reminder at ${reminderLabel}` : 'Set daily reminder'}
+                title={reminderLabel ? t.board.reminderAtTitle(reminderLabel) : t.board.setReminderTitle}
               >
                 <Bell size={12} />
-                <span>{reminderLabel || 'Remind'}</span>
+                <span>{reminderLabel || t.board.remindBtn}</span>
               </SoapBubbleButton>
             )}
 
@@ -463,8 +462,8 @@ export const HabitBoard = memo(function HabitBoard({
                 oilOpacity={0.5}
                 style={{ color: 'var(--muted)' }}
                 onClick={() => startEdit(h)}
-                aria-label={`Edit ${h.name}`}
-                title="Edit habit"
+                aria-label={`${t.board.editTitle}: ${h.name}`}
+                title={t.board.editTitle}
               >
                 <Pencil size={13} />
               </SoapBubbleIconButton>
@@ -483,9 +482,9 @@ export const HabitBoard = memo(function HabitBoard({
                     setConfirmDeleteId(null)
                   }}
                   onBlur={() => setConfirmDeleteId(null)}
-                  title="Click again to delete habit"
+                  title={t.board.deleteConfirmTitle}
                 >
-                  Delete?
+                  {t.board.deleteConfirm}
                 </SoapBubbleButton>
               ) : (
                 <SoapBubbleIconButton
@@ -495,8 +494,8 @@ export const HabitBoard = memo(function HabitBoard({
                   oilOpacity={0.45}
                   style={{ color: 'var(--muted)' }}
                   onClick={() => setConfirmDeleteId(h.id)}
-                  aria-label={`Delete ${h.name}`}
-                  title="Delete habit"
+                  aria-label={`${t.board.deleteTitle}: ${h.name}`}
+                  title={t.board.deleteTitle}
                 >
                   <Trash2 size={13} />
                 </SoapBubbleIconButton>
@@ -508,7 +507,7 @@ export const HabitBoard = memo(function HabitBoard({
         {onSetReminder && isPickingReminder && (
           <form className="reminder-picker-row" onSubmit={e => handleReminderSubmit(e, h.id)}>
             <label htmlFor={`reminder-time-${h.id}`} className="reminder-picker-label">
-              Daily at
+              {t.board.dailyAt}
             </label>
             <input
               id={`reminder-time-${h.id}`}
@@ -516,7 +515,7 @@ export const HabitBoard = memo(function HabitBoard({
               value={reminderDraft}
               onChange={e => setReminderDraft(e.target.value)}
               required
-              aria-label={`Reminder time for ${h.name}`}
+              aria-label={t.board.setReminderAria(h.name)}
             />
             <SoapBubbleButton
               type="submit"
@@ -525,7 +524,7 @@ export const HabitBoard = memo(function HabitBoard({
               tint="rgba(167, 139, 250, 0.32)"
               soapColor="#c4b5fd"
             >
-              Save
+              {t.common.save}
             </SoapBubbleButton>
             {reminderLabel && (
               <SoapBubbleIconButton
@@ -537,8 +536,8 @@ export const HabitBoard = memo(function HabitBoard({
                   onSetReminder(h.id, '')
                   setReminderPickerId(null)
                 }}
-                title="Turn off reminder"
-                aria-label={`Turn off reminder for ${h.name}`}
+                title={t.board.turnOffReminder}
+                aria-label={`${t.board.turnOffReminder}: ${h.name}`}
               >
                 <BellOff size={13} />
               </SoapBubbleIconButton>
@@ -550,7 +549,7 @@ export const HabitBoard = memo(function HabitBoard({
               oilOpacity={0.4}
               style={{ color: 'var(--muted)' }}
               onClick={() => setReminderPickerId(null)}
-              aria-label="Close reminder picker"
+              aria-label={t.board.closeReminderPicker}
             >
               <X size={13} />
             </SoapBubbleIconButton>
@@ -558,8 +557,8 @@ export const HabitBoard = memo(function HabitBoard({
         )}
 
         {onStartTimer && isPickingTimer && (
-          <div className="reminder-picker-row" role="group" aria-label={`Focus timer durations for ${h.name}`}>
-            <span className="reminder-picker-label">Focus for</span>
+          <div className="reminder-picker-row" role="group" aria-label={t.board.startTimerAria(h.name)}>
+            <span className="reminder-picker-label">{t.board.focusFor}</span>
             {[5, 15, 25, 45].map(mins => (
               <SoapBubbleButton
                 key={mins}
@@ -581,7 +580,7 @@ export const HabitBoard = memo(function HabitBoard({
               oilOpacity={0.4}
               style={{ color: 'var(--muted)', marginLeft: 'auto' }}
               onClick={() => setTimerPickerId(null)}
-              aria-label="Close timer picker"
+              aria-label={t.board.closeTimerPicker}
             >
               <X size={13} />
             </SoapBubbleIconButton>
@@ -590,7 +589,7 @@ export const HabitBoard = memo(function HabitBoard({
 
         <div className="habit-tags-section">
           {habitTags.length > 0 && (
-            <div className="habit-tags-list" aria-label={`Tags for ${h.name}`}>
+            <div className="habit-tags-list" aria-label={t.board.tagsHeading}>
               {habitTags.map(tag => {
                 const isSelected = activeTagFilter.toLowerCase() === tag.toLowerCase()
                 return (
@@ -599,7 +598,7 @@ export const HabitBoard = memo(function HabitBoard({
                       type="button"
                       className="habit-tag-label"
                       onClick={() => setSelectedTag(isSelected ? 'All' : tag)}
-                      title={isSelected ? `Clear #${tag} filter` : `Filter by #${tag}`}
+                      title={isSelected ? t.board.clearTagFilter(tag) : t.board.filterByTag(tag)}
                     >
                       #{tag}
                     </button>
@@ -607,8 +606,8 @@ export const HabitBoard = memo(function HabitBoard({
                       type="button"
                       className="habit-tag-remove"
                       onClick={() => onRemoveTag(h.id, tag)}
-                      aria-label={`Remove tag ${tag} from ${h.name}`}
-                      title={`Remove #${tag}`}
+                      aria-label={t.board.removeTagAria(tag, h.name)}
+                      title={t.board.removeTagTitle(tag)}
                     >
                       <X size={11} />
                     </button>
@@ -627,11 +626,11 @@ export const HabitBoard = memo(function HabitBoard({
               onChange={e => setTagDrafts(prev => ({ ...prev, [h.id]: e.target.value }))}
               placeholder={
                 habitTags.length >= VALIDATION_LIMITS.MAX_TAGS_COUNT
-                  ? 'Tag limit reached (15)'
-                  : 'Add custom tag…'
+                  ? t.board.tagLimitReached
+                  : t.board.addTagPlaceholder
               }
               disabled={habitTags.length >= VALIDATION_LIMITS.MAX_TAGS_COUNT}
-              aria-label={`Add custom tag for ${h.name}`}
+              aria-label={t.board.addTagAria(h.name)}
             />
             <SoapBubbleIconButton
               type="submit"
@@ -640,8 +639,8 @@ export const HabitBoard = memo(function HabitBoard({
               tint="rgba(167, 139, 250, 0.22)"
               style={{ flexShrink: 0 }}
               disabled={!tagDraft.trim() || habitTags.length >= VALIDATION_LIMITS.MAX_TAGS_COUNT}
-              aria-label={`Save tag for ${h.name}`}
-              title="Add tag"
+              aria-label={t.board.saveTagAria(h.name)}
+              title={t.board.addTagTitle}
             >
               <Plus size={13} />
             </SoapBubbleIconButton>
@@ -651,7 +650,7 @@ export const HabitBoard = memo(function HabitBoard({
         <div className="habit-notes-section">
           {h.notes.length > 0 && (
             <>
-              <ul className="habit-notes-list" aria-label={`Logs for ${h.name}`}>
+              <ul className="habit-notes-list" aria-label={h.name}>
                 {visibleNotes.map((note, idx) => (
                   <li key={`${idx}-${note.slice(0, 16)}`}>{note}</li>
                 ))}
@@ -662,7 +661,7 @@ export const HabitBoard = memo(function HabitBoard({
                   className="notes-expand-btn"
                   onClick={() => setExpandedNotes(prev => ({ ...prev, [h.id]: !showAllNotes }))}
                 >
-                  {showAllNotes ? 'Show fewer logs' : `Show all ${h.notes.length} logs`}
+                  {showAllNotes ? t.board.showFewerLogs : t.board.showAllLogs(h.notes.length)}
                 </button>
               )}
             </>
@@ -676,11 +675,11 @@ export const HabitBoard = memo(function HabitBoard({
               onChange={e => setNoteDrafts(prev => ({ ...prev, [h.id]: e.target.value }))}
               placeholder={
                 h.notes.length >= VALIDATION_LIMITS.MAX_NOTES_COUNT
-                  ? 'Note limit reached (50)'
-                  : 'Add daily log or thought…'
+                  ? t.board.noteLimitReached
+                  : t.board.addNotePlaceholder
               }
               disabled={h.notes.length >= VALIDATION_LIMITS.MAX_NOTES_COUNT}
-              aria-label={`Add note for ${h.name}`}
+              aria-label={t.board.addNoteAria(h.name)}
             />
             <SoapBubbleIconButton
               type="submit"
@@ -689,8 +688,8 @@ export const HabitBoard = memo(function HabitBoard({
               tint="rgba(167, 139, 250, 0.24)"
               style={{ flexShrink: 0 }}
               disabled={!draft.trim() || h.notes.length >= VALIDATION_LIMITS.MAX_NOTES_COUNT}
-              aria-label={`Save log for ${h.name}`}
-              title="Add log"
+              aria-label={t.board.saveNoteAria(h.name)}
+              title={t.board.addNoteTitle}
             >
               <MessageSquarePlus size={14} />
             </SoapBubbleIconButton>
@@ -712,7 +711,7 @@ export const HabitBoard = memo(function HabitBoard({
   return (
     <div className="habit-board">
       <div className="board-controls">
-        <div className="category-tabs" role="tablist" aria-label="Filter habits by category">
+        <div className="category-tabs" role="tablist" aria-label={t.board.filterCategoryAria}>
           {categories.map(cat => {
             const count =
               cat === 'All'
@@ -731,7 +730,7 @@ export const HabitBoard = memo(function HabitBoard({
                 style={{ color: isActive ? 'var(--text)' : 'var(--muted)' }}
                 onClick={() => setSelectedCategory(cat)}
               >
-                <span>{cat}</span>
+                <span>{translateCategory(cat)}</span>
                 <span className="cat-count">{count}</span>
               </SoapBubbleButton>
             )
@@ -745,15 +744,15 @@ export const HabitBoard = memo(function HabitBoard({
               type="search"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search habits, tags…"
-              aria-label="Search habits"
+              placeholder={t.board.searchPlaceholder}
+              aria-label={t.board.searchAria}
             />
             {searchQuery && (
               <button
                 type="button"
                 className="search-clear"
                 onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
+                aria-label={t.board.clearSearch}
               >
                 <X size={12} />
               </button>
@@ -768,19 +767,19 @@ export const HabitBoard = memo(function HabitBoard({
             style={{ color: grouped ? 'var(--text)' : 'var(--muted)' }}
             onClick={() => setGrouped(g => !g)}
             aria-pressed={grouped}
-            title={grouped ? 'Switch to flat grid' : 'Group by category'}
+            title={grouped ? t.board.switchToGrid : t.board.groupByCategory}
           >
             {grouped ? <Layers size={15} /> : <LayoutGrid size={15} />}
-            <span>{grouped ? 'Grouped' : 'Grid'}</span>
+            <span>{grouped ? t.board.grouped : t.board.grid}</span>
           </SoapBubbleButton>
         </div>
       </div>
 
       {availableTags.length > 0 && (
-        <div className="tag-filter-bar" role="group" aria-label="Filter habits by tag">
+        <div className="tag-filter-bar" role="group" aria-label={t.board.filterTagAria}>
           <span className="tag-filter-heading">
             <Tag size={13} />
-            <span>Tags</span>
+            <span>{t.board.tagsHeading}</span>
           </span>
           <div className="tag-filter-tabs">
             <SoapBubbleButton
@@ -792,23 +791,23 @@ export const HabitBoard = memo(function HabitBoard({
               aria-pressed={activeTagFilter === 'All'}
               onClick={() => setSelectedTag('All')}
             >
-              All tags
+              {t.board.allTags}
             </SoapBubbleButton>
-            {availableTags.map(t => {
-              const isSelected = activeTagFilter.toLowerCase() === t.key
+            {availableTags.map(tItem => {
+              const isSelected = activeTagFilter.toLowerCase() === tItem.key
               return (
                 <SoapBubbleButton
-                  key={t.key}
+                  key={tItem.key}
                   className="sb-btn-xs"
                   radius={9}
                   tint={isSelected ? 'rgba(167, 139, 250, 0.34)' : 'rgba(255, 255, 255, 0.04)'}
                   oilOpacity={isSelected ? 0.85 : 0.42}
                   style={{ color: isSelected ? 'var(--text)' : 'var(--muted)' }}
                   aria-pressed={isSelected}
-                  onClick={() => setSelectedTag(isSelected ? 'All' : t.label)}
+                  onClick={() => setSelectedTag(isSelected ? 'All' : tItem.label)}
                 >
-                  <span>#{t.label}</span>
-                  <span className="cat-count">{t.count}</span>
+                  <span>#{tItem.label}</span>
+                  <span className="cat-count">{tItem.count}</span>
                 </SoapBubbleButton>
               )
             })}
@@ -818,7 +817,7 @@ export const HabitBoard = memo(function HabitBoard({
 
       {filteredHabits.length === 0 ? (
         <div className="empty-state">
-          <p>No habits match the current filters.</p>
+          <p>{t.board.noMatch}</p>
           {(activeFilter !== 'All' || activeTagFilter !== 'All' || Boolean(normalizedQuery)) && (
             <SoapBubbleButton
               className="sb-btn-sm"
@@ -831,7 +830,7 @@ export const HabitBoard = memo(function HabitBoard({
                 setSearchQuery('')
               }}
             >
-              Reset filters
+              {t.board.resetFilters}
             </SoapBubbleButton>
           )}
         </div>
@@ -842,10 +841,8 @@ export const HabitBoard = memo(function HabitBoard({
             return (
               <div key={category} className="habit-group">
                 <div className="group-header">
-                  <h3>{category}</h3>
-                  <span>
-                    {doneCount}/{items.length} done
-                  </span>
+                  <h3>{translateCategory(category)}</h3>
+                  <span>{t.board.doneCount(doneCount, items.length)}</span>
                 </div>
                 <div className="habit-grid">{items.map(renderCard)}</div>
               </div>

@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { useLanguage } from '../contexts/LanguageContext'
 import type { Habit } from '../lib/habits'
 import { SoapBubbleButton } from './soap-bubble'
 
@@ -27,13 +28,6 @@ type DailyCompletionPoint = {
   isToday: boolean
 }
 
-const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-function formatMonthDay(d: Date): string {
-  return `${MONTH_SHORT[d.getMonth()]} ${d.getDate()}`
-}
-
 export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
   habits,
   onAddFirstHabit,
@@ -41,6 +35,7 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
   habits: Habit[]
   onAddFirstHabit?: () => void
 }) {
+  const { t, formatMonthDay, formatWeekdayShort } = useLanguage()
   const [chartView, setChartView] = useState<ChartView>('area')
 
   const { points, totalCompleted, totalPossible, overallPct, todayPct, todayDone, bestDay, rangeLabel } =
@@ -55,11 +50,16 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
 
         const completed = habits.reduce((sum, h) => sum + (h.history[idx] ? 1 : 0), 0)
         const percentage = totalHabits > 0 ? Math.round((completed / totalHabits) * 100) : 0
-        const dayName = WEEKDAY_SHORT[d.getDay()]
+        const dayName = formatWeekdayShort(d)
 
         return {
-          shortDay: offset === 0 ? 'Today' : dayName,
-          fullLabel: offset === 0 ? `Today (${dayName})` : offset === 1 ? `Yesterday (${dayName})` : dayName,
+          shortDay: offset === 0 ? t.common.today : dayName,
+          fullLabel:
+            offset === 0
+              ? `${t.common.today} (${dayName})`
+              : offset === 1
+                ? `${t.common.yesterday} (${dayName})`
+                : dayName,
           dateLabel: formatMonthDay(d),
           completed,
           total: totalHabits,
@@ -88,27 +88,24 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
         todayPct: todayPoint?.percentage ?? 0,
         todayDone: todayPoint?.completed ?? 0,
         bestDay: best,
-        rangeLabel: startLabel && endLabel ? `${startLabel} – ${endLabel}` : 'Last 7 days',
+        rangeLabel: startLabel && endLabel ? `${startLabel} – ${endLabel}` : t.weeklySection.last7Days,
       }
-    }, [habits])
+    }, [habits, formatMonthDay, formatWeekdayShort, t])
 
   return (
     <div className="weekly-completion-inner">
       <div className="weekly-section-head">
         <div>
-          <h2>Current week completion</h2>
+          <h2>{t.weeklySection.title}</h2>
           <p className="weekly-section-sub">
             <span>{rangeLabel}</span>
             <span aria-hidden="true">·</span>
-            <span>
-              {totalCompleted} of {totalPossible} check-ins completed across {habits.length}{' '}
-              {habits.length === 1 ? 'habit' : 'habits'}
-            </span>
+            <span>{t.weeklySection.checkInsAcross(totalCompleted, totalPossible, habits.length)}</span>
           </p>
         </div>
 
         {habits.length > 0 && (
-          <div className="weekly-view-switch" role="group" aria-label="Chart display style">
+          <div className="weekly-view-switch" role="group" aria-label={t.weeklySection.chartStyleAria}>
             <SoapBubbleButton
               className="sb-btn-xs"
               tint={chartView === 'area' ? 'rgba(167, 139, 250, 0.34)' : 'rgba(255, 255, 255, 0.04)'}
@@ -116,7 +113,7 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
               aria-pressed={chartView === 'area'}
               onClick={() => setChartView('area')}
             >
-              Trend
+              {t.weeklySection.trend}
             </SoapBubbleButton>
             <SoapBubbleButton
               className="sb-btn-xs"
@@ -125,7 +122,7 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
               aria-pressed={chartView === 'bar'}
               onClick={() => setChartView('bar')}
             >
-              Daily bars
+              {t.weeklySection.dailyBars}
             </SoapBubbleButton>
           </div>
         )}
@@ -159,15 +156,15 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
               ))}
             </svg>
           </div>
-          <strong>Your 7-day completion trend starts here</strong>
-          <p>Create your first habit and check in today to see daily completion rates and strongest days.</p>
+          <strong>{t.weeklySection.emptyTitle}</strong>
+          <p>{t.weeklySection.emptyDesc}</p>
           {onAddFirstHabit && (
             <SoapBubbleButton
               className="sb-btn-sm"
               tint="rgba(167, 139, 250, 0.28)"
               onClick={onAddFirstHabit}
             >
-              Add your first habit
+              {t.weeklySection.addFirstHabit}
             </SoapBubbleButton>
           )}
         </div>
@@ -175,33 +172,33 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
         <div className="weekly-panel glass">
           <div className="weekly-metrics-row">
             <div className="weekly-metric">
-              <span className="weekly-metric-label">Weekly average</span>
+              <span className="weekly-metric-label">{t.weeklySection.weeklyAvg}</span>
               <strong className="weekly-metric-value accent">{overallPct}%</strong>
               <span className="weekly-metric-note">
-                {totalCompleted}/{totalPossible} total check-ins
+                {t.weeklySection.totalCheckIns(totalCompleted, totalPossible)}
               </span>
             </div>
 
             <div className="weekly-metric">
-              <span className="weekly-metric-label">Today’s completion</span>
+              <span className="weekly-metric-label">{t.weeklySection.todayCompletion}</span>
               <strong className="weekly-metric-value">{todayPct}%</strong>
               <span className="weekly-metric-note">
-                {todayDone}/{habits.length} habits done today
+                {t.weeklySection.habitsDoneToday(todayDone, habits.length)}
               </span>
             </div>
 
             <div className="weekly-metric">
-              <span className="weekly-metric-label">Strongest day</span>
+              <span className="weekly-metric-label">{t.weeklySection.strongestDay}</span>
               <strong className="weekly-metric-value">
                 {bestDay ? `${bestDay.percentage}%` : '0%'}
               </strong>
               <span className="weekly-metric-note">
-                {bestDay ? `${bestDay.fullLabel} · ${bestDay.dateLabel}` : 'No days logged'}
+                {bestDay ? `${bestDay.fullLabel} · ${bestDay.dateLabel}` : t.weeklySection.noDaysLogged}
               </span>
             </div>
           </div>
 
-          <div className="weekly-chart-box" aria-label="7-day habit completion percentage chart">
+          <div className="weekly-chart-box" aria-label={t.weeklySection.chartAria}>
             <ResponsiveContainer width="100%" height={260}>
               {chartView === 'area' ? (
                 <AreaChart data={points} margin={{ top: 14, right: 12, left: -12, bottom: 4 }}>
@@ -232,7 +229,7 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
                     stroke="rgba(196, 181, 253, 0.45)"
                     strokeDasharray="4 4"
                     label={{
-                      value: `Avg ${overallPct}%`,
+                      value: t.weeklySection.avgLine(overallPct),
                       position: 'insideTopRight',
                       fill: '#c4b5fd',
                       fontSize: 11,
@@ -249,7 +246,7 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
                             {point.fullLabel} · {point.dateLabel}
                           </strong>
                           <span>
-                            {point.percentage}% completed ({point.completed}/{point.total} habits)
+                            {t.weeklySection.tooltipDone(point.percentage, point.completed, point.total)}
                           </span>
                         </div>
                       )
@@ -293,7 +290,7 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
                     stroke="rgba(196, 181, 253, 0.45)"
                     strokeDasharray="4 4"
                     label={{
-                      value: `Avg ${overallPct}%`,
+                      value: t.weeklySection.avgLine(overallPct),
                       position: 'insideTopRight',
                       fill: '#c4b5fd',
                       fontSize: 11,
@@ -310,7 +307,7 @@ export const WeeklyCompletionSection = memo(function WeeklyCompletionSection({
                             {point.fullLabel} · {point.dateLabel}
                           </strong>
                           <span>
-                            {point.percentage}% completed ({point.completed}/{point.total} habits)
+                            {t.weeklySection.tooltipDone(point.percentage, point.completed, point.total)}
                           </span>
                         </div>
                       )

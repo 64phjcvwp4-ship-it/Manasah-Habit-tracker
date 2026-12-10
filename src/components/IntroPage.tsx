@@ -1,10 +1,12 @@
 import { memo, useState } from 'react'
 import { ArrowRight, ExternalLink, Info, LogIn, Play, X } from 'lucide-react'
+import { useLanguage } from '../contexts/LanguageContext'
 import { PrismBackground } from './PrismBackground'
 import { MoxieLogo } from './MoxieLogo'
 import { MetallicLogo } from './MetallicLogo'
 import { OfflineIndicator } from './OfflineIndicator'
 import { PWAInstallButton } from './PWAInstallButton'
+import { LanguageSwitcher } from './LanguageSwitcher'
 import { InfoModal } from './InfoModal'
 import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
 
@@ -27,6 +29,7 @@ export const IntroPage = memo(function IntroPage({
   onSignIn: () => void
   onUseDemo: () => void
 }) {
+  const { t } = useLanguage()
   const [infoOpen, setInfoOpen] = useState(false)
 
   return (
@@ -36,6 +39,7 @@ export const IntroPage = memo(function IntroPage({
       <header className="intro-topbar section">
         <MoxieLogo />
         <div className="intro-topbar-actions">
+          <LanguageSwitcher />
           <SoapBubbleIconButton
             className="sb-icon-sm"
             radius={11}
@@ -43,20 +47,20 @@ export const IntroPage = memo(function IntroPage({
             oilOpacity={0.55}
             style={{ color: 'var(--text)' }}
             onClick={() => setInfoOpen(true)}
-            aria-label="App information and support contact"
-            title="Info & support"
+            aria-label={t.nav.infoAria}
+            title={t.nav.infoTitle}
           >
             <Info size={16} />
           </SoapBubbleIconButton>
           <PWAInstallButton />
           <SoapBubbleButton
-            className="sb-btn-sm"
+            className="sb-btn-sm intro-top-signin-btn"
             tint="rgba(167, 139, 250, 0.16)"
             onClick={onSignIn}
             disabled={signingIn}
           >
             <LogIn size={15} />
-            <span>{signingIn ? 'Signing in…' : 'Sign in'}</span>
+            <span className="intro-signin-label">{signingIn ? t.auth.signingIn : t.auth.signIn}</span>
           </SoapBubbleButton>
         </div>
       </header>
@@ -65,22 +69,19 @@ export const IntroPage = memo(function IntroPage({
         <div className="section intro-error-wrap">
           <div className="intro-error-banner" role="alert">
             <div className="intro-error-copy">
-              <span>
-                {authError ||
-                  'Sign-in taking a while or stuck in a loop? Open sign-in in a new browser tab instead.'}
-              </span>
+              <span>{authError || t.auth.loopingNotice}</span>
               <a
                 href={newTabSignInUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="intro-error-newtab"
               >
-                <span>Open in new tab</span>
+                <span>{t.auth.openInNewTab}</span>
                 <ExternalLink size={13} aria-hidden="true" />
               </a>
             </div>
             {authError && (
-              <button type="button" onClick={onClearError} aria-label="Dismiss error">
+              <button type="button" onClick={onClearError} aria-label={t.auth.dismissError}>
                 <X size={15} />
               </button>
             )}
@@ -91,7 +92,7 @@ export const IntroPage = memo(function IntroPage({
       {openedInNewTab && !authError && (
         <div className="section intro-error-wrap">
           <div className="intro-newtab-notice" role="status">
-            Opened in a full browser tab — tap <strong>Sign in with Google</strong> below to finish signing in.
+            {t.auth.newTabOpenedPrefix} <strong>{t.auth.signInGoogle}</strong> {t.auth.newTabOpenedSuffix}
           </div>
         </div>
       )}
@@ -99,17 +100,15 @@ export const IntroPage = memo(function IntroPage({
       <main className="intro-main section">
         <section className="intro-hero" aria-labelledby="intro-heading">
           <div className="intro-logo-stage">
-            <MetallicLogo size={210} ariaLabel="Maloxie metallic emblem" />
+            <MetallicLogo size={210} ariaLabel={t.intro.badgeAria} />
           </div>
 
           <h1 id="intro-heading">
-            Build daily habits that <span className="gradient-text">actually stick</span>
+            {t.intro.headingPrefix}{' '}
+            <span className="gradient-text">{t.intro.headingHighlight}</span>
           </h1>
 
-          <p className="intro-lead">
-            Track daily check-ins, protect streaks with freeze tokens, inspect 7-day completion
-            trends, and sync your routine across every device.
-          </p>
+          <p className="intro-lead">{t.intro.lead}</p>
 
           <div className="intro-cta-row">
             <SoapBubbleButton
@@ -120,7 +119,7 @@ export const IntroPage = memo(function IntroPage({
               disabled={signingIn}
             >
               <LogIn size={17} />
-              <span>{signingIn ? 'Signing in…' : 'Sign in with Google'}</span>
+              <span>{signingIn ? t.auth.signingIn : t.auth.signInGoogle}</span>
               <ArrowRight size={16} />
             </SoapBubbleButton>
 
@@ -131,72 +130,63 @@ export const IntroPage = memo(function IntroPage({
               disabled={signingIn}
             >
               <Play size={15} />
-              <span>Use demo</span>
+              <span>{t.intro.useDemo}</span>
             </SoapBubbleButton>
           </div>
 
           <p className="intro-meta-note">
-            <span>Sign in required for cloud sync</span>
+            <span>{t.intro.metaSync}</span>
             <span aria-hidden="true">·</span>
-            <span>Demo mode previews locally in your browser</span>
+            <span>{t.intro.metaDemo}</span>
           </p>
 
           <p className="intro-newtab-note">
-            <span>Sign-in looping or blocked?</span>{' '}
+            <span>{t.intro.loopingQuestion}</span>{' '}
             <a
               href={newTabSignInUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="intro-newtab-link"
             >
-              <span>Sign in in a new tab</span>
+              <span>{t.auth.signInNewTab}</span>
               <ExternalLink size={12} aria-hidden="true" />
             </a>
           </p>
         </section>
 
-        <section className="intro-pillars" aria-label="Core capabilities">
+        <section className="intro-pillars" aria-label={t.intro.pillarsAria}>
           <article className="intro-pillar">
             <span className="intro-pillar-num">01.</span>
-            <h2>Daily check-ins and streak freezes</h2>
-            <p>
-              Organize routines by category and custom tags, log daily notes, and shield streaks
-              with freeze tokens when life gets busy.
-            </p>
+            <h2>{t.intro.p1Title}</h2>
+            <p>{t.intro.p1Desc}</p>
           </article>
 
           <article className="intro-pillar">
             <span className="intro-pillar-num">02.</span>
-            <h2>7-day completion analytics</h2>
-            <p>
-              See your current week completion percentage at a glance with daily trend and bar
-              charts plus per-habit consistency breakdowns.
-            </p>
+            <h2>{t.intro.p2Title}</h2>
+            <p>{t.intro.p2Desc}</p>
           </article>
 
           <article className="intro-pillar">
             <span className="intro-pillar-num">03.</span>
-            <h2>Reminders and habit coach</h2>
-            <p>
-              Schedule daily browser reminders per habit and ask Maloxie Coach for feedback based
-              directly on your live tracker history.
-            </p>
+            <h2>{t.intro.p3Title}</h2>
+            <p>{t.intro.p3Desc}</p>
           </article>
         </section>
       </main>
 
       <footer className="intro-footer section">
         <MoxieLogo small />
-        <p>Built for people who ship. © {new Date().getFullYear()} Maloxie</p>
+        <p>{t.footer.tagline(new Date().getFullYear())}</p>
         <p className="intro-footer-credits">
-          <span>Components from React Drop and React Bits</span>
+          <span>{t.footer.credits}</span>
           <span aria-hidden="true"> · </span>
           <button
             type="button"
             className="intro-footer-support-btn"
             onClick={() => setInfoOpen(true)}
           >
-            Info &amp; Support
+            {t.footer.infoSupport}
           </button>
         </p>
       </footer>
@@ -213,6 +203,8 @@ export const IntroPage = memo(function IntroPage({
           color: var(--text);
         }
         .intro-topbar {
+          position: relative;
+          z-index: 40;
           width: 100%;
           display: flex;
           align-items: center;
@@ -225,6 +217,7 @@ export const IntroPage = memo(function IntroPage({
           display: flex;
           align-items: center;
           gap: 0.6rem;
+          flex-shrink: 0;
         }
         .intro-top-signin {
           display: inline-flex;
@@ -497,6 +490,38 @@ export const IntroPage = memo(function IntroPage({
           .intro-pillars {
             grid-template-columns: 1fr;
             gap: 1.35rem;
+          }
+        }
+        @media (max-width: 640px) {
+          .intro-topbar {
+            gap: 0.45rem;
+            padding-top: 0.95rem;
+            padding-bottom: 0.95rem;
+            padding-left: 0.85rem;
+            padding-right: 0.85rem;
+          }
+          .intro-topbar .moxie-logo {
+            font-size: 1.05rem !important;
+            gap: 0.4rem !important;
+          }
+          .intro-topbar .moxie-logo img {
+            width: 28px !important;
+            height: 28px !important;
+          }
+          .intro-topbar-actions {
+            gap: 0.35rem;
+          }
+          .intro-topbar-actions .soap-bubble-button.sb-btn-sm {
+            padding: 0 0.62em;
+            font-size: 0.76rem;
+          }
+        }
+        @media (max-width: 400px) {
+          .intro-signin-label {
+            display: none;
+          }
+          .intro-topbar-actions .soap-bubble-button.sb-btn-sm.intro-top-signin-btn {
+            padding: 0 0.58em;
           }
         }
       `}</style>

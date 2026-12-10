@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftRight, ChevronDown, Cloud, LogIn, LogOut, User as UserIcon } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { useLanguage } from '../contexts/LanguageContext'
 import { SoapBubbleButton } from './soap-bubble'
 
 export function AccountMenu({
@@ -13,6 +14,7 @@ export function AccountMenu({
   isCloudMode: boolean
 }) {
   const { user, authReady, signingIn, signInWithGoogle, switchAccount, signOutUser } = useAuth()
+  const { t } = useLanguage()
   const [open, setOpen] = useState(false)
   const [imgError, setImgError] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -63,12 +65,12 @@ export function AccountMenu({
         disabled={signingIn}
       >
         <LogIn size={15} />
-        <span>{signingIn ? 'Signing in…' : 'Sign in'}</span>
+        <span>{signingIn ? t.auth.signingIn : t.auth.signIn}</span>
       </SoapBubbleButton>
     )
   }
 
-  const displayName = user.displayName || user.email?.split('@')[0] || 'Account'
+  const displayName = user.displayName || user.email?.split('@')[0] || t.auth.account
   const initials = displayName
     .split(/\s+/)
     .slice(0, 2)
@@ -101,7 +103,7 @@ export function AccountMenu({
         <span className="account-name">{displayName.split(' ')[0]}</span>
         <span
           className={`sync-dot ${isCloudMode ? 'online' : 'syncing'}`}
-          title={isCloudMode ? 'Synced to cloud' : 'Syncing…'}
+          title={isCloudMode ? t.auth.syncedToCloud : t.auth.syncing}
         />
         <ChevronDown size={14} className={`chevron ${open ? 'open' : ''}`} />
       </SoapBubbleButton>
@@ -113,18 +115,18 @@ export function AccountMenu({
             {user.email && <span className="account-email">{user.email}</span>}
             <div className="account-sync-line">
               <Cloud size={13} />
-              <span>{isCloudMode ? 'Cloud sync active' : 'Connecting account…'}</span>
+              <span>{isCloudMode ? t.auth.cloudSyncActive : t.auth.connectingAccount}</span>
             </div>
           </div>
 
           <div className="account-metrics">
             <div>
               <strong>{habitCount}</strong>
-              <span>Habits</span>
+              <span>{t.auth.habitsLabel}</span>
             </div>
             <div>
               <strong>{totalStreak}</strong>
-              <span>Streak days</span>
+              <span>{t.auth.streakDaysLabel}</span>
             </div>
           </div>
 
@@ -142,7 +144,7 @@ export function AccountMenu({
               }}
             >
               <ArrowLeftRight size={14} />
-              <span>{signingIn ? 'Switching…' : 'Switch account'}</span>
+              <span>{signingIn ? t.auth.switching : t.auth.switchAccount}</span>
             </SoapBubbleButton>
 
             <SoapBubbleButton
@@ -157,7 +159,7 @@ export function AccountMenu({
               }}
             >
               <LogOut size={14} />
-              <span>Sign out</span>
+              <span>{t.auth.signOut}</span>
             </SoapBubbleButton>
           </div>
         </div>

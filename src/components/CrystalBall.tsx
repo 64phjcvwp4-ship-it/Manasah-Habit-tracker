@@ -2,6 +2,8 @@ import { memo, useState, useRef, useEffect } from 'react'
 import { generateHabitCoachReply } from '../lib/habitCoach'
 import type { Habit } from '../lib/habits'
 import { useAuth } from '../contexts/AuthContext'
+import { useLanguage } from '../contexts/LanguageContext'
+import { TRANSLATIONS } from '../i18n/translations'
 import { Send, X, Sparkles, RotateCcw } from 'lucide-react'
 import Strands from './Strands.jsx'
 import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
@@ -12,19 +14,9 @@ interface ChatMessage {
   isError?: boolean
 }
 
-const WELCOME_MESSAGE: ChatMessage = {
-  role: 'ai',
-  text: "Hey, I'm Maloxie. Ask me about your habits, streaks, tags, or reminders—everything runs right off your live tracker data.",
-}
+const KNOWN_WELCOMES = new Set(Object.values(TRANSLATIONS).map(entry => entry.coach.welcome))
 
-const QUICK_PROMPTS = [
-  'Review my week',
-  'Protect my streaks',
-  'Where am I slipping?',
-  'What to focus on today?',
-]
-
-function loadChatHistory(storageKey: string): ChatMessage[] {
+function loadChatHistory(storageKey: string, welcomeText: string): ChatMessage[] {
   try {
     const raw = localStorage.getItem(storageKey)
     if (raw) {
@@ -37,13 +29,18 @@ function loadChatHistory(storageKey: string): ChatMessage[] {
             text: m.text,
           }))
           .slice(-30)
-        if (clean.length > 0) return clean
+        if (clean.length > 0) {
+          if (clean.length === 1 && clean[0].role === 'ai' && KNOWN_WELCOMES.has(clean[0].text)) {
+            return [{ role: 'ai', text: welcomeText }]
+          }
+          return clean
+        }
       }
     }
   } catch {
     // ignore corrupted chat history
   }
-  return [WELCOME_MESSAGE]
+  return [{ role: 'ai', text: welcomeText }]
 }
 
 export const CrystalBall = memo(function CrystalBall({
@@ -58,15 +55,16 @@ export const CrystalBall = memo(function CrystalBall({
   habits: Habit[]
 }) {
   const { user } = useAuth()
+  const { lang, t } = useLanguage()
   const storageKey = `maloxie-chat-${user?.uid || 'guest'}`
-  const [messages, setMessages] = useState<ChatMessage[]>(() => loadChatHistory(storageKey))
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadChatHistory(storageKey, t.coach.welcome))
   const [input, setInput] = useState('')
   const [listening, setListening] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    setMessages(loadChatHistory(storageKey))
-  }, [storageKey])
+    setMessages(loadChatHistory(storageKey, t.coach.welcome))
+  }, [storageKey, t.coach.welcome])
 
   useEffect(() => {
     try {
@@ -90,13 +88,13 @@ export const CrystalBall = memo(function CrystalBall({
     setListening(true)
 
     await new Promise(resolve => setTimeout(resolve, 220))
-    const replyText = generateHabitCoachReply(userMsg, habits)
+    const replyText = generateHabitCoachReply(userMsg, habits, lang)
     setMessages(m => [...m, { role: 'ai', text: replyText }])
     setListening(false)
   }
 
   const clearChat = () => {
-    setMessages([WELCOME_MESSAGE])
+    setMessages([{ role: 'ai', text: t.coach.welcome }])
     try {
       localStorage.removeItem(storageKey)
     } catch {
@@ -118,7 +116,7 @@ export const CrystalBall = memo(function CrystalBall({
             open ? onClose() : onOpen?.()
           }
         }}
-        aria-label={open ? 'Close Maloxie AI chat' : 'Open Maloxie AI chat'}
+        aria-label={open ? t.coach.closeAria : t.coach.openAria}
       >
         <div style={{ width: 220, height: 220, position: 'relative' }}>
           <Strands
@@ -136,14 +134,14 @@ export const CrystalBall = memo(function CrystalBall({
         </div>
         <div className="orb-label">
           <Sparkles size={14} />
-          Maloxie Coach
+          {t.coach.orbLabel}
         </div>
       </div>
 
       {/* Chat panel */}
       <div className={`chat-panel glass ${open ? 'open' : ''}`}>
         <div className="chat-head">
-          <span>Maloxie Habit Coach</span>
+          <span>{t.coach.panelTitle}</span>
           <div className="chat-head-actions">
             <SoapBubbleIconButton
               className="sb-icon-sm"
@@ -151,8 +149,8 @@ export const CrystalBall = memo(function CrystalBall({
               tint="rgba(255, 255, 255, 0.05)"
               oilOpacity={0.4}
               onClick={clearChat}
-              aria-label="Reset conversation"
-              title="Reset conversation"
+              aria-label={t.coach.resetAria}
+              title={t.coach.resetAria}
             >
               <RotateCcw size={14} />
             </SoapBubbleIconButton>
@@ -162,7 +160,7 @@ export const CrystalBall = memo(function CrystalBall({
               tint="rgba(255, 255, 255, 0.05)"
               oilOpacity={0.4}
               onClick={onClose}
-              aria-label="Close"
+              aria-label={t.coach.closeAria}
             >
               <X size={16} />
             </SoapBubbleIconButton>
@@ -182,7 +180,7 @@ export const CrystalBall = memo(function CrystalBall({
           <div ref={endRef} />
         </div>
         <div className="chat-quick-prompts">
-          {QUICK_PROMPTS.map(prompt => (
+          {t.coach.quickPrompts.map(prompt => (
             <SoapBubbleButton
               key={prompt}
               className="sb-btn-xs"
@@ -202,7 +200,7 @@ export const CrystalBall = memo(function CrystalBall({
             maxLength={1000}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && void sendMessage(input)}
-            placeholder="Ask about your habits…"
+            placeholder={t.coach.placeholder}
           />
           <SoapBubbleIconButton
             radius={12}
@@ -211,7 +209,7 @@ export const CrystalBall = memo(function CrystalBall({
             style={{ width: 42, height: 42, minHeight: 42, flexShrink: 0 }}
             onClick={() => void sendMessage(input)}
             disabled={!input.trim() || listening}
-            aria-label="Send message"
+            aria-label={t.coach.sendAria}
           >
             <Send size={16} />
           </SoapBubbleIconButton>
@@ -219,7 +217,7 @@ export const CrystalBall = memo(function CrystalBall({
       </div>
 
       {!open && (
-        <p className="orb-hint">Click “Ask Maloxie” in the nav or the orb to open chat</p>
+        <p className="orb-hint">{t.coach.hint}</p>
       )}
 
       <style>{`

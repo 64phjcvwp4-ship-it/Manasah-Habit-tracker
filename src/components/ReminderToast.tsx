@@ -1,4 +1,5 @@
 import { BellRing, Check, Timer, X } from 'lucide-react'
+import { useLanguage } from '../contexts/LanguageContext'
 import type { ReminderAlert } from '../hooks/useHabitReminders'
 import { SoapBubbleButton } from './soap-bubble'
 
@@ -11,10 +12,11 @@ export function ReminderToast({
   onComplete: (habitId: string, alertKey: string) => void
   onDismiss: (alertKey: string) => void
 }) {
+  const { t, translateCategory } = useLanguage()
   if (alerts.length === 0) return null
 
   return (
-    <div className="reminder-toast-stack" role="region" aria-label="Habit reminders and timer alerts">
+    <div className="reminder-toast-stack" role="region" aria-label={t.toast.regionAria}>
       {alerts.map(alert => {
         const isTimer = alert.kind === 'timer'
         return (
@@ -32,21 +34,21 @@ export function ReminderToast({
               <div className="reminder-toast-meta">
                 <span>
                   {alert.isTest
-                    ? 'Notification preview'
+                    ? t.toast.preview
                     : isTimer
-                      ? `Timer complete · ${alert.reminderLabel}`
-                      : `Reminder · ${alert.reminderLabel}`}
+                      ? t.toast.timerComplete(alert.reminderLabel)
+                      : t.toast.reminder(alert.reminderLabel)}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>{alert.category}</span>
+                <span>{translateCategory(alert.category)}</span>
               </div>
               <strong>{alert.habitName}</strong>
               <span className="reminder-toast-sub">
                 {isTimer
-                  ? 'Session finished — tap Done to log today'
+                  ? t.toast.timerSub
                   : alert.streak > 0
-                    ? `${alert.streak}-day streak active`
-                    : 'Ready to build consistency today'}
+                    ? t.toast.streakActive(alert.streak)
+                    : t.toast.readyToday}
               </span>
             </div>
             <div className="reminder-toast-actions">
@@ -57,14 +59,14 @@ export function ReminderToast({
                   onClick={() => onComplete(alert.habitId, alert.key)}
                 >
                   <Check size={14} />
-                  Done
+                  {t.common.done}
                 </SoapBubbleButton>
               )}
               <button
                 type="button"
                 className="reminder-dismiss-btn"
                 onClick={() => onDismiss(alert.key)}
-                aria-label={`Dismiss alert for ${alert.habitName}`}
+                aria-label={t.toast.dismissAria(alert.habitName)}
               >
                 <X size={15} />
               </button>

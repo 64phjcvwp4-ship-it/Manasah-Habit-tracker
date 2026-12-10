@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
+import { detectInitialLanguage, TRANSLATIONS } from '../i18n/translations'
 
 interface Props {
   children: ReactNode
@@ -17,12 +18,13 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   static getDerivedStateFromError(error: Error): State {
-    let displayMessage = error.message || 'An unexpected error occurred.'
+    const errCopy = TRANSLATIONS[detectInitialLanguage()].error
+    let displayMessage = error.message || errCopy.unexpected
     try {
       const parsed = JSON.parse(displayMessage) as { error?: string; operationType?: string }
       if (parsed?.error) {
         displayMessage = parsed.error.includes('Quota exceeded')
-          ? 'Daily database quota exceeded. Please try again tomorrow.'
+          ? errCopy.quota
           : parsed.error
       }
     } catch {
@@ -41,6 +43,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
+      const errCopy = TRANSLATIONS[detectInitialLanguage()].error
       return (
         <div
           style={{
@@ -70,7 +73,7 @@ export class ErrorBoundary extends Component<Props, State> {
               <AlertTriangle size={34} />
             </div>
             <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '1.35rem' }}>
-              Something went wrong
+              {errCopy.title}
             </h2>
             <p style={{ color: '#94a3b8', fontSize: '0.9rem', lineHeight: 1.5, wordBreak: 'break-word' }}>
               {this.state.message}
@@ -92,7 +95,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 }}
               >
                 <RotateCcw size={16} />
-                Try again
+                {errCopy.tryAgain}
               </button>
             </div>
           </div>

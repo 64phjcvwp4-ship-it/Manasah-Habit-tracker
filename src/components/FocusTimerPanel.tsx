@@ -10,6 +10,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
+import { useLanguage } from '../contexts/LanguageContext'
 import type { Habit } from '../lib/habits'
 import { formatTimerClock, type ActiveHabitTimer } from '../hooks/useHabitTimer'
 import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
@@ -45,6 +46,7 @@ export function FocusTimerPanel({
   onCompleteHabit: (habitId: string) => void
   onToggleSound: () => void
 }) {
+  const { t, translateCategory } = useLanguage()
   const [selectedHabitId, setSelectedHabitId] = useState<string>(() => habits[0]?.id ?? '')
   const [selectedMinutes, setSelectedMinutes] = useState<number>(25)
 
@@ -66,7 +68,7 @@ export function FocusTimerPanel({
         className="focus-timer-panel glass"
         style={{ '--timer-accent': timer.color } as React.CSSProperties}
         role="region"
-        aria-label="Active habit focus timer"
+        aria-label={t.timer.regionAria}
       >
         <div className="focus-timer-top">
           <div className="focus-timer-identity">
@@ -74,7 +76,7 @@ export function FocusTimerPanel({
             <div className="focus-timer-meta">
               <span className="focus-timer-kicker">
                 <Timer size={12} />
-                {timer.status === 'running' ? 'Focus session running' : 'Focus session paused'}
+                {timer.status === 'running' ? t.timer.running : t.timer.paused}
               </span>
               <strong>{timer.habitName}</strong>
             </div>
@@ -99,7 +101,7 @@ export function FocusTimerPanel({
                 onClick={onPause}
               >
                 <Pause size={13} />
-                <span>Pause</span>
+                <span>{t.timer.pauseBtn}</span>
               </SoapBubbleButton>
             ) : (
               <SoapBubbleButton
@@ -110,7 +112,7 @@ export function FocusTimerPanel({
                 onClick={onResume}
               >
                 <Play size={13} />
-                <span>Resume</span>
+                <span>{t.timer.resumeBtn}</span>
               </SoapBubbleButton>
             )}
 
@@ -121,7 +123,7 @@ export function FocusTimerPanel({
               oilOpacity={0.45}
               style={{ color: 'var(--muted)' }}
               onClick={() => onAddMinutes(1)}
-              title="Add 1 minute"
+              title={t.timer.add1mTitle}
             >
               <Plus size={13} />
               <span>1m</span>
@@ -134,8 +136,8 @@ export function FocusTimerPanel({
               oilOpacity={0.45}
               style={{ color: 'var(--muted)' }}
               onClick={onReset}
-              aria-label="Reset timer"
-              title="Reset timer"
+              aria-label={t.timer.resetAria}
+              title={t.timer.resetAria}
             >
               <RotateCcw size={13} />
             </SoapBubbleIconButton>
@@ -147,8 +149,8 @@ export function FocusTimerPanel({
               oilOpacity={0.45}
               style={{ color: soundEnabled ? 'var(--accent-2)' : 'var(--muted)' }}
               onClick={onToggleSound}
-              aria-label={soundEnabled ? 'Mute completion chime' : 'Enable completion chime'}
-              title={soundEnabled ? 'Chime enabled' : 'Chime muted'}
+              aria-label={soundEnabled ? t.timer.muteAria : t.timer.unmuteAria}
+              title={soundEnabled ? t.timer.chimeEnabled : t.timer.chimeMuted}
             >
               {soundEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
             </SoapBubbleIconButton>
@@ -167,7 +169,7 @@ export function FocusTimerPanel({
               }}
             >
               <Check size={13} />
-              <span>Done & Finish</span>
+              <span>{t.timer.doneAndFinish}</span>
             </SoapBubbleButton>
 
             <SoapBubbleIconButton
@@ -176,8 +178,8 @@ export function FocusTimerPanel({
               tint="rgba(248, 113, 113, 0.16)"
               style={{ color: '#fca5a5' }}
               onClick={onStop}
-              aria-label="Cancel focus timer"
-              title="Cancel timer"
+              aria-label={t.timer.cancelAria}
+              title={t.timer.cancelAria}
             >
               <X size={13} />
             </SoapBubbleIconButton>
@@ -203,13 +205,13 @@ export function FocusTimerPanel({
       <div className="focus-launcher-head">
         <div className="focus-timer-kicker">
           <Timer size={13} />
-          <span>Start focus timer with completion alert</span>
+          <span>{t.timer.launcherTitle}</span>
         </div>
         <button
           type="button"
           className="focus-launcher-close"
           onClick={onCloseLauncher}
-          aria-label="Close focus timer launcher"
+          aria-label={t.timer.closeLauncher}
         >
           <X size={15} />
         </button>
@@ -219,21 +221,21 @@ export function FocusTimerPanel({
         <select
           value={activeSelectedHabit?.id ?? ''}
           onChange={e => setSelectedHabitId(e.target.value)}
-          aria-label="Select habit for focus timer"
+          aria-label={t.timer.selectHabitAria}
           disabled={habits.length === 0}
         >
           {habits.length === 0 ? (
-            <option value="">Create a habit first</option>
+            <option value="">{t.timer.createFirst}</option>
           ) : (
             habits.map(h => (
               <option key={h.id} value={h.id}>
-                {h.name} ({h.category})
+                {h.name} ({translateCategory(h.category)})
               </option>
             ))
           )}
         </select>
 
-        <div className="focus-preset-row" role="group" aria-label="Timer duration presets">
+        <div className="focus-preset-row" role="group" aria-label={t.timer.presetsAria}>
           {PRESET_MINUTES.map(mins => (
             <button
               key={mins}
@@ -251,9 +253,9 @@ export function FocusTimerPanel({
               max={180}
               value={selectedMinutes}
               onChange={e => setSelectedMinutes(Math.min(180, Math.max(1, Number(e.target.value) || 1)))}
-              aria-label="Custom timer minutes"
+              aria-label={t.timer.customMinsAria}
             />
-            <span>min</span>
+            <span>{t.common.minShort}</span>
           </label>
         </div>
 
@@ -266,7 +268,7 @@ export function FocusTimerPanel({
           disabled={!activeSelectedHabit}
         >
           <Play size={14} />
-          <span>Start {selectedMinutes}m</span>
+          <span>{t.timer.startMins(selectedMinutes)}</span>
         </SoapBubbleButton>
       </div>
 

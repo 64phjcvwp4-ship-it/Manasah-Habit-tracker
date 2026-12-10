@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, MoreVertical, Share, X } from 'lucide-react'
+import { useLanguage } from '../contexts/LanguageContext'
 import { usePWAInstall } from '../hooks/usePWAInstall'
 import { SoapBubbleButton } from './soap-bubble'
 
 type InstallPlatform = 'ios' | 'android'
 
 export function PWAInstallButton() {
+  const { t } = useLanguage()
   const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall()
   const [showGuide, setShowGuide] = useState(false)
   const [platformTab, setPlatformTab] = useState<InstallPlatform>('ios')
@@ -50,11 +52,11 @@ export function PWAInstallButton() {
         radius={11}
         tint={isInstallable ? 'rgba(167, 139, 250, 0.24)' : 'rgba(167, 139, 250, 0.2)'}
         onClick={() => void handleInstallClick()}
-        aria-label="Add Maloxie to Home Screen"
-        title="Add Maloxie to your Home Screen"
+        aria-label={t.pwa.installAria}
+        title={t.pwa.installTitle}
       >
         <Download size={14} />
-        <span className="pwa-install-label">Install</span>
+        <span className="pwa-install-label">{t.pwa.installBtn}</span>
       </SoapBubbleButton>
 
       {showGuide &&
@@ -69,17 +71,17 @@ export function PWAInstallButton() {
           >
             <div className="pwa-guide-modal glass" onClick={e => e.stopPropagation()}>
               <div className="pwa-guide-head">
-                <h3 id="pwa-install-title">Add to Home Screen</h3>
+                <h3 id="pwa-install-title">{t.pwa.modalTitle}</h3>
                 <button
                   type="button"
                   onClick={() => setShowGuide(false)}
-                  aria-label="Close installation guide"
+                  aria-label={t.pwa.closeGuide}
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              <div className="pwa-platform-tabs" role="tablist" aria-label="Choose device type">
+              <div className="pwa-platform-tabs" role="tablist" aria-label={t.pwa.deviceTabsAria}>
                 <button
                   type="button"
                   role="tab"
@@ -103,22 +105,20 @@ export function PWAInstallButton() {
               {platformTab === 'ios' ? (
                 <div className="pwa-guide-steps" role="tabpanel">
                   <p className="pwa-guide-step">
-                    1. Tap the <Share size={14} style={{ display: 'inline', verticalAlign: '-2px' }} />{' '}
-                    <strong>Share</strong> button in Safari.
+                    {t.pwa.iosStep1Pre}{' '}
+                    <Share size={14} style={{ display: 'inline', verticalAlign: '-2px' }} />{' '}
+                    <strong>{t.pwa.iosStep1Btn}</strong> {t.pwa.iosStep1Post}
                   </p>
-                  <p className="pwa-guide-step">
-                    2. Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong> for offline access and full-screen mode.
-                  </p>
+                  <p className="pwa-guide-step">{t.pwa.iosStep2}</p>
                 </div>
               ) : (
                 <div className="pwa-guide-steps" role="tabpanel">
                   <p className="pwa-guide-step">
-                    1. Tap the <MoreVertical size={14} style={{ display: 'inline', verticalAlign: '-2px' }} />{' '}
-                    <strong>menu</strong> icon (three dots) in the top-right corner of Chrome.
+                    {t.pwa.androidStep1Pre}{' '}
+                    <MoreVertical size={14} style={{ display: 'inline', verticalAlign: '-2px' }} />{' '}
+                    <strong>{t.pwa.androidStep1Btn}</strong> {t.pwa.androidStep1Post}
                   </p>
-                  <p className="pwa-guide-step">
-                    2. Tap <strong>Add to Home screen</strong> (or <strong>Install app</strong>) and confirm <strong>Install</strong> to launch Maloxie full-screen.
-                  </p>
+                  <p className="pwa-guide-step">{t.pwa.androidStep2}</p>
                 </div>
               )}
 
@@ -128,7 +128,7 @@ export function PWAInstallButton() {
                 tint="rgba(167, 139, 250, 0.28)"
                 onClick={() => setShowGuide(false)}
               >
-                Got it
+                {t.common.gotIt}
               </SoapBubbleButton>
             </div>
             <style>{`

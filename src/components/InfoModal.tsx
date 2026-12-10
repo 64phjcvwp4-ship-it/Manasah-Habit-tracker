@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, Info, Mail, X } from 'lucide-react'
+import { useLanguage } from '../contexts/LanguageContext'
 import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
 
 const SUPPORT_EMAIL = 'maloxieforge@gmail.com'
@@ -11,6 +12,7 @@ export function InfoModal({
   open: boolean
   onClose: () => void
 }) {
+  const { t } = useLanguage()
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
@@ -49,8 +51,8 @@ export function InfoModal({
               <Info size={18} />
             </span>
             <div>
-              <h3 id="info-modal-title">About Maloxie & Support</h3>
-              <p>Quick guide and how to reach the creator</p>
+              <h3 id="info-modal-title">{t.info.title}</h3>
+              <p>{t.info.subtitle}</p>
             </div>
           </div>
           <SoapBubbleIconButton
@@ -59,7 +61,7 @@ export function InfoModal({
             tint="rgba(255, 255, 255, 0.06)"
             oilOpacity={0.45}
             onClick={onClose}
-            aria-label="Close information dialog"
+            aria-label={t.info.closeAria}
           >
             <X size={16} />
           </SoapBubbleIconButton>
@@ -67,21 +69,20 @@ export function InfoModal({
 
         <div className="info-modal-body">
           <div className="info-section-block">
-            <h4>How it works</h4>
+            <h4>{t.info.howItWorks}</h4>
             <ul className="info-tips-list">
-              <li>Create daily or weekly goals (1–7 days/week) and tap any habit card to check in.</li>
-              <li>Use Freeze Tokens on rest days so your streak stays protected without breaking momentum.</li>
-              <li>Start a Focus Timer or set daily reminder times for browser and background alerts.</li>
-              <li>Install on your phone: tap <strong>Install</strong> in the header, or open Chrome <strong>⋮ → Add to Home screen</strong> (Android) / Safari <strong>Share → Add to Home Screen</strong> (iPhone/iPad).</li>
+              <li>{t.info.tip1}</li>
+              <li>{t.info.tip2}</li>
+              <li>{t.info.tip3}</li>
+              <li>{t.info.tip4}</li>
             </ul>
           </div>
 
           <div className="info-contact-card">
             <div className="info-contact-copy">
-              <h4>Report an issue or send feedback</h4>
+              <h4>{t.info.contactTitle}</h4>
               <p>
-                Running into a sign-in loop, sync bug, or anything unexpected? Email{' '}
-                <strong>{SUPPORT_EMAIL}</strong> directly and we’ll help get it sorted.
+                {t.info.contactDescPre} <strong>{SUPPORT_EMAIL}</strong> {t.info.contactDescPost}
               </p>
             </div>
 
@@ -91,7 +92,7 @@ export function InfoModal({
                 className="info-email-btn"
               >
                 <Mail size={15} aria-hidden="true" />
-                <span>Email {SUPPORT_EMAIL}</span>
+                <span>{t.info.emailCta(SUPPORT_EMAIL)}</span>
               </a>
 
               <SoapBubbleButton
@@ -103,7 +104,7 @@ export function InfoModal({
                 onClick={() => void handleCopyEmail()}
               >
                 {copied ? <Check size={14} /> : <Copy size={14} />}
-                <span>{copied ? 'Copied email' : 'Copy address'}</span>
+                <span>{copied ? t.info.copiedEmail : t.info.copyAddress}</span>
               </SoapBubbleButton>
             </div>
           </div>
@@ -116,7 +117,7 @@ export function InfoModal({
             tint="rgba(167, 139, 250, 0.28)"
             onClick={onClose}
           >
-            Got it
+            {t.common.gotIt}
           </SoapBubbleButton>
         </div>
 

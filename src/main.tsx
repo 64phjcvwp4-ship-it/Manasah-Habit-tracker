@@ -5,6 +5,7 @@ import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { SoapBubbleMaterial } from './components/soap-bubble'
 import { AuthProvider } from './contexts/AuthContext.tsx'
+import { LanguageProvider } from './contexts/LanguageContext.tsx'
 import './index.css'
 
 registerSW({ immediate: true })
@@ -21,9 +22,11 @@ createRoot(document.getElementById('root')!).render(
         paused
         maxDpr={1.5}
       >
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </LanguageProvider>
       </SoapBubbleMaterial>
     </ErrorBoundary>
   </StrictMode>,

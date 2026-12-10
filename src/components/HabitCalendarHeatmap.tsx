@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Flame, Grid3X3 } from 'lucide-react'
+import { useLanguage } from '../contexts/LanguageContext'
 import {
   addDaysToDateKey,
   getTodayDateKey,
@@ -11,31 +12,6 @@ import { SoapBubbleButton, SoapBubbleIconButton } from './soap-bubble'
 
 type CalendarMode = 'heatmap' | 'month'
 
-const WEEKDAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-function formatHumanDate(dateKey: string): string {
-  const ms = parseDateKeyToUtcMs(dateKey)
-  if (ms === null) return dateKey
-  const d = new Date(ms)
-  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]
-  return `${weekday}, ${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`
-}
-
 function getDateKeyForMonthDay(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
@@ -45,6 +21,15 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
 }: {
   habits: Habit[]
 }) {
+  const {
+    t,
+    formatMonthShort,
+    formatMonthYear,
+    formatHumanDateKey,
+    getMondayFirstWeekdayHeaders,
+  } = useLanguage()
+
+  const weekdayHeaders = useMemo(() => getMondayFirstWeekdayHeaders(), [getMondayFirstWeekdayHeaders])
   const todayKey = getTodayDateKey()
   const [mode, setMode] = useState<CalendarMode>('heatmap')
   const [selectedHabitId, setSelectedHabitId] = useState<string>('all')
@@ -105,8 +90,9 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
     for (let w = 0; w < 16; w++) {
       const weekStartKey = addDaysToDateKey(gridStart, w * 7)
       const ms = parseDateKeyToUtcMs(weekStartKey)
-      const mIdx = ms !== null ? new Date(ms).getUTCMonth() : -1
-      const monthLabel = mIdx !== prevMonth && mIdx >= 0 ? MONTH_SHORT[mIdx] : null
+      const dt = ms !== null ? new Date(ms) : null
+      const mIdx = dt ? dt.getUTCMonth() : -1
+      const monthLabel = dt && mIdx !== prevMonth && mIdx >= 0 ? formatMonthShort(dt) : null
       if (mIdx >= 0) prevMonth = mIdx
 
       const days = Array.from({ length: 7 }, (_, dIdx) => {
@@ -132,7 +118,7 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
     }
 
     return weeks
-  }, [completionMap, scopedHabits.length, todayKey])
+  }, [completionMap, formatMonthShort, scopedHabits.length, todayKey])
 
   // Monthly calendar cells (Monday-first grid)
   const monthGrid = useMemo(() => {
@@ -221,20 +207,18 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
     <div
       className="calendar-heatmap-card glass"
       style={{ '--heatmap-accent': accentColor } as React.CSSProperties}
-      aria-label="Long-term calendar consistency heatmap"
+      aria-label={t.calendar.aria}
     >
       <div className="heatmap-top">
         <div className="heatmap-heading">
           <div className="heatmap-title-row">
-            <h3>16-week &amp; monthly calendar</h3>
+            <h3>{t.calendar.title}</h3>
             <span className="heatmap-stat-badge">
               <Flame size={13} />
-              <span>{windowStats.totalCheckIns} check-ins · {windowStats.activeDays} active days</span>
+              <span>{t.calendar.statsBadge(windowStats.totalCheckIns, windowStats.activeDays)}</span>
             </span>
           </div>
-          <p className="heatmap-sub">
-            Longer-term consistency history across weekly schedules and daily check-ins.
-          </p>
+          <p className="heatmap-sub">{t.calendar.subtitle}</p>
         </div>
 
         <div className="heatmap-controls">
@@ -242,9 +226,9 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
             className="heatmap-habit-select"
             value={activeScopeId}
             onChange={e => setSelectedHabitId(e.target.value)}
-            aria-label="Filter calendar by habit"
+            aria-label={t.calendar.filterAria}
           >
-            <option value="all">All habits ({habits.length})</option>
+            <option value="all">{t.calendar.allHabits(habits.length)}</option>
             {habits.map(h => (
               <option key={h.id} value={h.id}>
                 {h.name}
@@ -252,7 +236,7 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
             ))}
           </select>
 
-          <div className="heatmap-mode-switch" role="group" aria-label="Calendar view mode">
+          <div className="heatmap-mode-switch" role="group" aria-label={t.calendar.modeAria}>
             <SoapBubbleButton
               className="sb-btn-xs"
               radius={9}
@@ -262,7 +246,7 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
               onClick={() => setMode('heatmap')}
             >
               <Grid3X3 size={13} />
-              <span>16 weeks</span>
+              <span>{t.calendar.weeks16}</span>
             </SoapBubbleButton>
             <SoapBubbleButton
               className="sb-btn-xs"
@@ -273,7 +257,7 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
               onClick={() => setMode('month')}
             >
               <CalendarDays size={13} />
-              <span>Month</span>
+              <span>{t.calendar.month}</span>
             </SoapBubbleButton>
           </div>
         </div>
@@ -294,21 +278,22 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
 
           <div className="heatmap-body">
             <div className="heatmap-weekday-col" aria-hidden="true">
-              <span>Mon</span>
+              <span>{weekdayHeaders[0]}</span>
               <span />
-              <span>Wed</span>
+              <span>{weekdayHeaders[2]}</span>
               <span />
-              <span>Fri</span>
+              <span>{weekdayHeaders[4]}</span>
               <span />
-              <span>Sun</span>
+              <span>{weekdayHeaders[6]}</span>
             </div>
 
-            <div className="heatmap-weeks-grid" role="grid" aria-label="16-week habit heatmap">
+            <div className="heatmap-weeks-grid" role="grid" aria-label={t.calendar.heatmapAria}>
               {heatmapWeeks.map(week => (
                 <div key={week.weekKey} className="heatmap-week-col">
                   {week.days.map(day => {
                     const isSelected = selectedDate === day.dateKey
                     const isToday = day.dateKey === todayKey
+                    const humanDate = formatHumanDateKey(day.dateKey)
                     return (
                       <button
                         key={day.dateKey}
@@ -316,8 +301,8 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
                         disabled={day.isFuture}
                         onClick={() => setSelectedDate(day.dateKey)}
                         className={`heatmap-cell level-${day.intensity} ${day.isFuture ? 'future' : ''} ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''}`}
-                        aria-label={`${formatHumanDate(day.dateKey)}: ${day.completedCount} of ${scopedHabits.length} completed`}
-                        title={`${formatHumanDate(day.dateKey)} · ${day.completedCount}/${scopedHabits.length} completed`}
+                        aria-label={t.calendar.cellAria(humanDate, day.completedCount, scopedHabits.length)}
+                        title={`${humanDate} · ${day.completedCount}/${scopedHabits.length}`}
                       />
                     )
                   })}
@@ -336,12 +321,12 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
                 tint="rgba(255, 255, 255, 0.06)"
                 oilOpacity={0.45}
                 onClick={() => shiftMonth(-1)}
-                aria-label="Previous month"
+                aria-label={t.calendar.prevMonth}
               >
                 <ChevronLeft size={15} />
               </SoapBubbleIconButton>
               <strong className="month-title">
-                {MONTH_NAMES[viewMonth.month]} {viewMonth.year}
+                {formatMonthYear(viewMonth.year, viewMonth.month)}
               </strong>
               <SoapBubbleIconButton
                 className="sb-icon-sm"
@@ -349,7 +334,7 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
                 tint="rgba(255, 255, 255, 0.06)"
                 oilOpacity={0.45}
                 onClick={() => shiftMonth(1)}
-                aria-label="Next month"
+                aria-label={t.calendar.nextMonth}
               >
                 <ChevronRight size={15} />
               </SoapBubbleIconButton>
@@ -364,18 +349,18 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
                   setSelectedDate(todayKey)
                 }}
               >
-                Today
+                {t.common.today}
               </SoapBubbleButton>
             )}
           </div>
 
           <div className="month-weekdays" aria-hidden="true">
-            {WEEKDAY_HEADERS.map(label => (
-              <span key={label}>{label}</span>
+            {weekdayHeaders.map((label, idx) => (
+              <span key={idx}>{label}</span>
             ))}
           </div>
 
-          <div className="month-days-grid" role="grid" aria-label="Monthly habit calendar">
+          <div className="month-days-grid" role="grid" aria-label={t.calendar.monthAria}>
             {monthGrid.map(cell =>
               cell.dayNumber === null || !cell.dateKey ? (
                 <div key={cell.key} className="month-cell blank" aria-hidden="true" />
@@ -386,7 +371,7 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
                   disabled={cell.isFuture}
                   onClick={() => setSelectedDate(cell.dateKey!)}
                   className={`month-cell level-${cell.intensity} ${cell.isFuture ? 'future' : ''} ${selectedDate === cell.dateKey ? 'selected' : ''} ${cell.dateKey === todayKey ? 'today' : ''}`}
-                  aria-label={`${formatHumanDate(cell.dateKey)}: ${cell.completedCount} of ${scopedHabits.length} completed`}
+                  aria-label={t.calendar.cellAria(formatHumanDateKey(cell.dateKey), cell.completedCount, scopedHabits.length)}
                 >
                   <span className="month-day-num">{cell.dayNumber}</span>
                   {!cell.isFuture && cell.completedCount > 0 && (
@@ -403,11 +388,11 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
 
       <div className="heatmap-footer">
         <div className="heatmap-selected-detail">
-          <span className="selected-date-label">{formatHumanDate(selectedDate)}</span>
+          <span className="selected-date-label">{formatHumanDateKey(selectedDate)}</span>
           {selectedDate > todayKey ? (
-            <span className="selected-empty">Upcoming date</span>
+            <span className="selected-empty">{t.calendar.upcomingDate}</span>
           ) : selectedDayHabits.length === 0 ? (
-            <span className="selected-empty">No check-ins logged on this date</span>
+            <span className="selected-empty">{t.calendar.noCheckIns}</span>
           ) : (
             <div className="selected-habit-chips">
               {selectedDayHabits.map(h => (
@@ -425,13 +410,13 @@ export const HabitCalendarHeatmap = memo(function HabitCalendarHeatmap({
         </div>
 
         <div className="heatmap-legend" aria-hidden="true">
-          <span>Less</span>
+          <span>{t.calendar.less}</span>
           <span className="legend-cell level-0" />
           <span className="legend-cell level-1" />
           <span className="legend-cell level-2" />
           <span className="legend-cell level-3" />
           <span className="legend-cell level-4" />
-          <span>More</span>
+          <span>{t.calendar.more}</span>
         </div>
       </div>
 

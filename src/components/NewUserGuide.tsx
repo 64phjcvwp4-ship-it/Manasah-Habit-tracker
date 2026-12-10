@@ -1,18 +1,8 @@
 import { memo } from 'react'
 import { ArrowRight, Plus } from 'lucide-react'
+import { useLanguage } from '../contexts/LanguageContext'
 import type { HabitCategory } from '../lib/habits'
 import { SoapBubbleButton } from './soap-bubble'
-
-const STARTER_SUGGESTIONS: Array<{
-  name: string
-  category: HabitCategory
-  targetDaysPerWeek: number
-}> = [
-  { name: 'Morning meditation', category: 'Mindfulness', targetDaysPerWeek: 7 },
-  { name: 'Deep work block', category: 'Focus', targetDaysPerWeek: 5 },
-  { name: 'Move / train', category: 'Fitness', targetDaysPerWeek: 4 },
-  { name: 'Evening reflection', category: 'Reflection', targetDaysPerWeek: 7 },
-]
 
 export const NewUserGuide = memo(function NewUserGuide({
   onStartCreate,
@@ -25,14 +15,25 @@ export const NewUserGuide = memo(function NewUserGuide({
     targetDaysPerWeek: number
   }) => void
 }) {
+  const { t } = useLanguage()
+
+  const starterSuggestions: Array<{
+    name: string
+    category: HabitCategory
+    targetDaysPerWeek: number
+  }> = [
+    { name: t.guide.starters.meditation, category: 'Mindfulness', targetDaysPerWeek: 7 },
+    { name: t.guide.starters.deepWork, category: 'Focus', targetDaysPerWeek: 5 },
+    { name: t.guide.starters.fitness, category: 'Fitness', targetDaysPerWeek: 4 },
+    { name: t.guide.starters.reflection, category: 'Reflection', targetDaysPerWeek: 7 },
+  ]
+
   return (
-    <div className="onboarding-guide glass" role="region" aria-label="Getting started guide">
+    <div className="onboarding-guide glass" role="region" aria-label={t.guide.aria}>
       <div className="onboarding-header">
         <div className="onboarding-copy">
-          <h3>Start with a clean slate</h3>
-          <p>
-            No pre-filled habits yet. Follow these three steps to build your own daily or weekly ritual.
-          </p>
+          <h3>{t.guide.title}</h3>
+          <p>{t.guide.subtitle}</p>
         </div>
         <SoapBubbleButton
           className="sb-btn-sm"
@@ -42,7 +43,7 @@ export const NewUserGuide = memo(function NewUserGuide({
           onClick={onStartCreate}
         >
           <Plus size={16} />
-          <span>Create first habit</span>
+          <span>{t.guide.cta}</span>
         </SoapBubbleButton>
       </div>
 
@@ -64,8 +65,8 @@ export const NewUserGuide = memo(function NewUserGuide({
             </svg>
           </div>
           <span className="onboarding-step-num">01.</span>
-          <h4>Add a habit & weekly goal</h4>
-          <p>Name your habit, pick a category, and choose Daily or 1–6 days per week.</p>
+          <h4>{t.guide.s1Title}</h4>
+          <p>{t.guide.s1Desc}</p>
         </article>
 
         <article className="onboarding-step">
@@ -87,8 +88,8 @@ export const NewUserGuide = memo(function NewUserGuide({
             </svg>
           </div>
           <span className="onboarding-step-num">02.</span>
-          <h4>Tap to check in or freeze</h4>
-          <p>Tap a card to log today’s completion, or use a Freeze Token on rest days.</p>
+          <h4>{t.guide.s2Title}</h4>
+          <p>{t.guide.s2Desc}</p>
         </article>
 
         <article className="onboarding-step">
@@ -107,18 +108,18 @@ export const NewUserGuide = memo(function NewUserGuide({
             </svg>
           </div>
           <span className="onboarding-step-num">03.</span>
-          <h4>Track timers & progress</h4>
-          <p>Run focus timers, set daily reminders, and watch your calendar heatmap fill in.</p>
+          <h4>{t.guide.s3Title}</h4>
+          <p>{t.guide.s3Desc}</p>
         </article>
       </div>
 
       {onPickStarter && (
         <div className="onboarding-starters">
-          <span className="onboarding-starters-label">Quick fill an idea:</span>
+          <span className="onboarding-starters-label">{t.guide.startersLabel}</span>
           <div className="onboarding-starters-list">
-            {STARTER_SUGGESTIONS.map(item => (
+            {starterSuggestions.map(item => (
               <button
-                key={item.name}
+                key={item.category}
                 type="button"
                 className="onboarding-starter-btn"
                 onClick={() => onPickStarter(item)}

@@ -13,8 +13,10 @@ import { ReminderToast } from './components/ReminderToast'
 import { AccountMenu } from './components/AccountMenu'
 import { FocusTimerPanel } from './components/FocusTimerPanel'
 import { PWAInstallButton } from './components/PWAInstallButton'
+import { LanguageSwitcher } from './components/LanguageSwitcher'
 import { OfflineIndicator } from './components/OfflineIndicator'
 import { useAuth } from './contexts/AuthContext'
+import { useLanguage } from './contexts/LanguageContext'
 import { useHabits } from './hooks/useHabits'
 import { useHabitReminders } from './hooks/useHabitReminders'
 import { useHabitTimer } from './hooks/useHabitTimer'
@@ -50,6 +52,7 @@ export { HABIT_CATEGORIES, type Habit, type HabitCategory }
 const STREAK_MILESTONES = new Set([3, 7, 14, 21, 30, 50, 66, 100, 365])
 
 export default function App() {
+  const { t, translateCategory, formatWeeklyTargetOption } = useLanguage()
   const {
     user,
     authReady,
@@ -326,7 +329,7 @@ export default function App() {
         <PrismBackground />
         <div className="auth-gate-loading-inner">
           <MoxieLogo />
-          <p>Checking session…</p>
+          <p>{t.nav.checkingSession}</p>
         </div>
         <style>{`
           .auth-gate-loading {
@@ -376,12 +379,13 @@ export default function App() {
         <div className="nav-inner section">
           <MoxieLogo />
           <nav className="nav-links">
-            <a href="#habits">Habits</a>
-            <a href="#weekly-completion">Weekly</a>
-            <a href="#progress">Progress</a>
-            <a href="#ai">Coach</a>
+            <a href="#habits">{t.nav.habits}</a>
+            <a href="#weekly-completion">{t.nav.weekly}</a>
+            <a href="#progress">{t.nav.progress}</a>
+            <a href="#ai">{t.nav.coach}</a>
           </nav>
           <div className="nav-actions">
+            <LanguageSwitcher />
             <SoapBubbleIconButton
               className="sb-icon-sm"
               radius={11}
@@ -389,8 +393,8 @@ export default function App() {
               oilOpacity={0.55}
               style={{ color: 'var(--text)' }}
               onClick={() => setInfoOpen(true)}
-              aria-label="App information and support contact"
-              title="Info & support"
+              aria-label={t.nav.infoAria}
+              title={t.nav.infoTitle}
             >
               <Info size={16} />
             </SoapBubbleIconButton>
@@ -402,7 +406,7 @@ export default function App() {
             />
             <StarButton onClick={() => setShowAI(true)}>
               <MessageCircle size={16} />
-              <span className="ask-label">Ask Maloxie</span>
+              <span className="ask-label">{t.nav.askMaloxie}</span>
             </StarButton>
           </div>
         </div>
@@ -412,10 +416,7 @@ export default function App() {
         <div className="section">
           <div className="auth-error-banner" role="alert">
             <div className="auth-error-copy">
-              <span>
-                {authError ||
-                  'Sign-in taking a while or stuck in a loop? Open sign-in in a new browser tab instead.'}
-              </span>
+              <span>{authError || t.auth.loopingNotice}</span>
               {!isSignedIn && (
                 <a
                   href={newTabSignInUrl}
@@ -423,13 +424,13 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="auth-newtab-link"
                 >
-                  <span>Sign in in new tab</span>
+                  <span>{t.auth.signInNewTab}</span>
                   <ExternalLink size={13} aria-hidden="true" />
                 </a>
               )}
             </div>
             {authError && (
-              <button type="button" onClick={clearAuthError} aria-label="Dismiss error">
+              <button type="button" onClick={clearAuthError} aria-label={t.auth.dismissError}>
                 <X size={15} />
               </button>
             )}
@@ -449,32 +450,30 @@ export default function App() {
               placeItems: 'center',
             }}
           >
-            <MetallicLogo size={180} ariaLabel="Maloxie metallic logo" />
+            <MetallicLogo size={180} ariaLabel={t.intro.badgeAria} />
           </div>
           <div className="hero-badge">
             <Sparkles size={14} />
-            Smart habit coach
+            {t.hero.badge}
           </div>
           <h1>
-            Build habits that<br />
-            <span className="gradient-text">actually stick</span>
+            {t.hero.headingTop}<br />
+            <span className="gradient-text">{t.hero.headingHighlight}</span>
           </h1>
-          <p className="hero-sub">
-            Maloxie turns consistency into a daily ritual. Track, reflect, and get instant insights from your personal habit coach.
-          </p>
+          <p className="hero-sub">{t.hero.sub}</p>
           <div className="hero-stats">
             <div className="stat">
               <Flame size={18} />
               <div>
                 <strong>{totalStreak}</strong>
-                <span>total streak days</span>
+                <span>{t.hero.totalStreakDays}</span>
               </div>
             </div>
             <div className="stat">
               <Target size={18} />
               <div>
                 <strong>{doneToday}/{habits.length}</strong>
-                <span>done today</span>
+                <span>{t.hero.doneToday}</span>
               </div>
             </div>
           </div>
@@ -486,11 +485,11 @@ export default function App() {
         <AnimatedSection>
           <div className="section-header">
             <div className="section-title-group">
-              <h2>Today’s habits</h2>
+              <h2>{t.habitsSection.title}</h2>
               {isCloudMode && (
                 <span className="cloud-pill">
                   <Cloud size={12} />
-                  Synced to account
+                  {t.habitsSection.syncedBadge}
                 </span>
               )}
             </div>
@@ -502,7 +501,7 @@ export default function App() {
               onClick={() => setAddingHabit(v => !v)}
             >
               <Plus size={17} />
-              <span>{addingHabit ? 'Close' : 'Add habit'}</span>
+              <span>{addingHabit ? t.common.close : t.habitsSection.addHabit}</span>
             </SoapBubbleButton>
           </div>
 
@@ -511,8 +510,8 @@ export default function App() {
               <div className="sync-banner-copy">
                 <Cloud size={17} />
                 <div>
-                  <strong>Demo mode · Save your progress across devices</strong>
-                  <span>Sign in with Google to back up your habits, freeze tokens, and daily notes to your account.</span>
+                  <strong>{t.habitsSection.demoBannerTitle}</strong>
+                  <span>{t.habitsSection.demoBannerDesc}</span>
                 </div>
               </div>
               <div className="sync-banner-actions">
@@ -523,16 +522,16 @@ export default function App() {
                   onClick={() => void signInWithGoogle()}
                   disabled={signingIn}
                 >
-                  {signingIn ? 'Signing in…' : 'Sign in with Google'}
+                  {signingIn ? t.auth.signingIn : t.auth.signInGoogle}
                 </SoapBubbleButton>
                 <a
                   href={newTabSignInUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="sync-newtab-link"
-                  title="Use this if popup sign-in is looping or blocked"
+                  title={t.habitsSection.newTabTitle}
                 >
-                  <span>New tab</span>
+                  <span>{t.habitsSection.newTabBtn}</span>
                   <ExternalLink size={12} aria-hidden="true" />
                 </a>
                 <SoapBubbleButton
@@ -543,13 +542,13 @@ export default function App() {
                   style={{ color: 'var(--muted)' }}
                   onClick={exitDemoMode}
                 >
-                  Exit demo
+                  {t.habitsSection.exitDemo}
                 </SoapBubbleButton>
                 <button
                   type="button"
                   className="sync-dismiss-btn"
                   onClick={() => setBannerDismissed(true)}
-                  aria-label="Dismiss sign-in prompt"
+                  aria-label={t.habitsSection.dismissPrompt}
                 >
                   <X size={15} />
                 </button>
@@ -564,29 +563,29 @@ export default function App() {
                 value={newHabitName}
                 maxLength={VALIDATION_LIMITS.MAX_HABIT_NAME_LENGTH}
                 onChange={e => setNewHabitName(e.target.value)}
-                placeholder="Habit name (e.g. Read 20 pages)"
-                aria-label="New habit name"
+                placeholder={t.habitsSection.namePlaceholder}
+                aria-label={t.habitsSection.nameAria}
                 autoFocus
               />
               <select
                 value={newHabitCategory}
                 onChange={e => setNewHabitCategory(e.target.value as HabitCategory)}
-                aria-label="Habit category"
+                aria-label={t.habitsSection.categoryAria}
               >
                 {HABIT_CATEGORIES.map(cat => (
                   <option key={cat} value={cat}>
-                    {cat}
+                    {translateCategory(cat)}
                   </option>
                 ))}
               </select>
               <select
                 value={newHabitWeeklyTarget}
                 onChange={e => setNewHabitWeeklyTarget(Number(e.target.value) || 7)}
-                aria-label="Weekly habit goal"
+                aria-label={t.habitsSection.weeklyGoalAria}
               >
                 {WEEKLY_TARGET_OPTIONS.map(opt => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {formatWeeklyTargetOption(opt.value)}
                   </option>
                 ))}
               </select>
@@ -595,16 +594,16 @@ export default function App() {
                 value={newHabitTags}
                 maxLength={120}
                 onChange={e => setNewHabitTags(e.target.value)}
-                placeholder="Tags (comma-separated, optional)"
-                aria-label="Initial habit tags"
+                placeholder={t.habitsSection.tagsPlaceholder}
+                aria-label={t.habitsSection.tagsAria}
               />
               <label className="add-reminder-field">
-                <span>Reminder</span>
+                <span>{t.habitsSection.reminderLabel}</span>
                 <input
                   type="time"
                   value={newHabitReminder}
                   onChange={e => setNewHabitReminder(e.target.value)}
-                  aria-label="Daily reminder time (optional)"
+                  aria-label={t.habitsSection.reminderAria}
                 />
               </label>
               <SoapBubbleButton
@@ -615,33 +614,33 @@ export default function App() {
                 soapColor="#c4b5fd"
                 disabled={!newHabitName.trim()}
               >
-                Create
+                {t.common.create}
               </SoapBubbleButton>
             </form>
           )}
 
-          <div className="reminders-bar glass" aria-label="Daily browser notifications">
+          <div className="reminders-bar glass" aria-label={t.remindersBar.aria}>
             <div className="reminders-bar-info">
               <Bell size={15} />
               <div className="reminders-bar-text">
                 <span className="reminders-count">
                   {scheduledRemindersCount === 0
-                    ? 'No daily reminders set'
-                    : `${scheduledRemindersCount} daily ${scheduledRemindersCount === 1 ? 'reminder' : 'reminders'} scheduled`}
+                    ? t.remindersBar.noneSet
+                    : t.remindersBar.scheduledCount(scheduledRemindersCount)}
                 </span>
                 <span className="reminders-sep" aria-hidden="true">·</span>
                 <span className="reminders-perm">
                   {pushNote
                     ? pushNote
                     : pushSubscribed
-                      ? 'Background push active'
+                      ? t.remindersBar.bgActive
                       : notificationPermission === 'granted'
-                        ? 'Browser notifications enabled'
+                        ? t.remindersBar.browserEnabled
                         : notificationPermission === 'denied'
-                          ? 'Browser notifications blocked (in-app alerts active)'
+                          ? t.remindersBar.browserBlocked
                           : notificationPermission === 'unsupported'
-                            ? 'In-app alerts active'
-                            : 'Click Remind on any habit to set a time'}
+                            ? t.remindersBar.inAppActive
+                            : t.remindersBar.clickRemindHint}
                 </span>
               </div>
             </div>
@@ -656,7 +655,7 @@ export default function App() {
                   onClick={() => setTimerLauncherOpen(v => !v)}
                 >
                   <Timer size={13} />
-                  <span>Focus timer</span>
+                  <span>{t.remindersBar.focusTimer}</span>
                 </SoapBubbleButton>
               )}
               {notificationPermission === 'default' && (
@@ -667,7 +666,7 @@ export default function App() {
                   disabled={pushBusy}
                   onClick={() => void requestNotificationPermission()}
                 >
-                  Enable browser alerts
+                  {t.remindersBar.enableAlerts}
                 </SoapBubbleButton>
               )}
               {notificationPermission === 'granted' && pushSupported && !pushSubscribed && (
@@ -679,7 +678,7 @@ export default function App() {
                   disabled={pushBusy}
                   onClick={() => void enableBackgroundPush()}
                 >
-                  {pushBusy ? 'Enabling push…' : 'Enable background push'}
+                  {pushBusy ? t.remindersBar.enablingPush : t.remindersBar.enableBgPush}
                 </SoapBubbleButton>
               )}
               {pushSubscribed && (
@@ -691,9 +690,9 @@ export default function App() {
                   style={{ color: '#a7f3d0' }}
                   disabled={pushBusy}
                   onClick={() => void disableBackgroundPush()}
-                  title="Turn off background Web Push notifications"
+                  title={t.remindersBar.pushOffTitle}
                 >
-                  {pushBusy ? 'Updating…' : 'Push on'}
+                  {pushBusy ? t.remindersBar.updating : t.remindersBar.pushOn}
                 </SoapBubbleButton>
               )}
               <SoapBubbleButton
@@ -704,7 +703,7 @@ export default function App() {
                 style={{ color: 'var(--muted)' }}
                 onClick={() => void sendTestNotification()}
               >
-                Test alert
+                {t.remindersBar.testAlert}
               </SoapBubbleButton>
             </div>
           </div>
@@ -731,7 +730,7 @@ export default function App() {
           />
 
           {cloudLoading && habits.length === 0 ? (
-            <div className="cloud-loading-state">Loading your account habits…</div>
+            <div className="cloud-loading-state">{t.habitsSection.loadingCloud}</div>
           ) : (
             <HabitBoard
               habits={habits}
@@ -767,8 +766,8 @@ export default function App() {
       {/* PROGRESS GALLERY */}
       <section id="progress" className="section progress-section">
         <AnimatedSection>
-          <h2>Your progress</h2>
-          <p className="section-desc">A living gallery of consistency, weekly goals, and multi-month check-ins.</p>
+          <h2>{t.progress.title}</h2>
+          <p className="section-desc">{t.progress.desc}</p>
           <Suspense fallback={<div className="section-lazy-fallback glass" aria-hidden="true" />}>
             <ProgressGallery habits={habits} />
           </Suspense>
@@ -779,10 +778,8 @@ export default function App() {
       <section id="ai" className="section ai-section">
         <AnimatedSection>
           <div className="ai-header">
-            <h2>Talk to Maloxie</h2>
-            <p className="section-desc">
-              Your crystal ball for habit insight. Ask anything about your streaks, blockers, or how to level up.
-            </p>
+            <h2>{t.coach.sectionTitle}</h2>
+            <p className="section-desc">{t.coach.sectionDesc}</p>
           </div>
           <Suspense fallback={<div className="section-lazy-fallback glass" aria-hidden="true" />}>
             <CrystalBall open={showAI} onOpen={handleOpenAI} onClose={handleCloseAI} habits={habits} />
@@ -795,16 +792,16 @@ export default function App() {
       <footer className="footer section">
         <div className="footer-inner">
           <MoxieLogo small />
-          <p>Built for people who ship. © {new Date().getFullYear()} Maloxie</p>
+          <p>{t.footer.tagline(new Date().getFullYear())}</p>
           <p className="footer-credits">
-            <span>Components from React Drop and React Bits</span>
+            <span>{t.footer.credits}</span>
             <span aria-hidden="true"> · </span>
             <button
               type="button"
               className="footer-support-btn"
               onClick={() => setInfoOpen(true)}
             >
-              Info &amp; Support
+              {t.footer.infoSupport}
             </button>
           </p>
         </div>

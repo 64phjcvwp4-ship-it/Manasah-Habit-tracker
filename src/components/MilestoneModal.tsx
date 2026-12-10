@@ -1,50 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { Flame, Sparkles, Trophy, X } from 'lucide-react'
+import { useLanguage } from '../contexts/LanguageContext'
 import { SoapBubbleButton } from './soap-bubble'
 import type { Habit } from '../App'
 
 export type MilestoneEvent = {
   habit: Habit
   milestone: number
-}
-
-const MILESTONE_COPY: Record<number, { title: string; subtitle: string }> = {
-  3: {
-    title: '3-Day Spark',
-    subtitle: 'Three days in a row. The hardest part is starting — you just built momentum.',
-  },
-  7: {
-    title: '7-Day Streak',
-    subtitle: 'A full week of showing up. Consistency is turning into identity.',
-  },
-  14: {
-    title: '14-Day Rhythm',
-    subtitle: 'Two unbroken weeks. This habit is becoming part of your daily wiring.',
-  },
-  21: {
-    title: '21-Day Ritual',
-    subtitle: 'Three weeks strong. What used to take willpower now runs on groove.',
-  },
-  30: {
-    title: '30-Day Legend',
-    subtitle: 'A full month of discipline. Few people stay this consistent — take a bow.',
-  },
-  50: {
-    title: '50-Day Force',
-    subtitle: 'Fifty days without blinking. That is serious compounding.',
-  },
-  66: {
-    title: '66-Day Automatic',
-    subtitle: 'Research says 66 days locks in a habit for good. You made it.',
-  },
-  100: {
-    title: '100-Day Century',
-    subtitle: 'Triple digits. Unstoppable focus and follow-through.',
-  },
-  365: {
-    title: '365-Day Mastery',
-    subtitle: 'A full year of consistency. An extraordinary standard.',
-  },
 }
 
 export function MilestoneModal({
@@ -54,6 +16,7 @@ export function MilestoneModal({
   event: MilestoneEvent | null
   onClose: () => void
 }) {
+  const { t } = useLanguage()
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -158,9 +121,9 @@ export function MilestoneModal({
   if (!event) return null
 
   const { habit, milestone } = event
-  const copy = MILESTONE_COPY[milestone] ?? {
-    title: `${milestone}-Day Milestone`,
-    subtitle: `${milestone} days of showing up for yourself. Keep the chain unbroken.`,
+  const copy = t.milestone.entries[milestone] ?? {
+    title: t.milestone.fallbackTitle(milestone),
+    subtitle: t.milestone.fallbackSub(milestone),
   }
 
   return (
@@ -178,7 +141,7 @@ export function MilestoneModal({
         onClick={e => e.stopPropagation()}
         style={{ '--milestone-accent': habit.color } as React.CSSProperties}
       >
-        <button className="milestone-close" onClick={onClose} aria-label="Close celebration">
+        <button className="milestone-close" onClick={onClose} aria-label={t.milestone.closeAria}>
           <X size={18} />
         </button>
 
@@ -191,19 +154,19 @@ export function MilestoneModal({
 
         <div className="milestone-pill">
           <Sparkles size={13} />
-          Milestone Unlocked
+          {t.milestone.unlocked}
         </div>
 
         <h2 id="milestone-title">{copy.title}</h2>
         <p className="milestone-habit">
           <Flame size={15} />
           <span>{habit.name}</span>
-          <strong>· {milestone} days</strong>
+          <strong>{t.milestone.daysSuffix(milestone)}</strong>
         </p>
         <p className="milestone-sub">{copy.subtitle}</p>
 
         <SoapBubbleButton tint="rgba(167, 139, 250, 0.28)" onClick={onClose}>
-          Keep going
+          {t.milestone.keepGoing}
         </SoapBubbleButton>
       </div>
 

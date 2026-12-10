@@ -395,10 +395,21 @@
 
 @media (max-width: 640px) {
   .nav-inner {
-    gap: 0.75rem;
+    gap: 0.45rem;
+    padding-left: 0.85rem;
+    padding-right: 0.85rem;
+  }
+  .nav-inner .moxie-logo {
+    font-size: 1.05rem !important;
+    gap: 0.4rem !important;
+  }
+  .nav-inner .moxie-logo img {
+    width: 28px !important;
+    height: 28px !important;
   }
   .nav-actions {
-    gap: 0.45rem;
+    gap: 0.35rem;
+    flex-shrink: 0;
   }
   .ask-label,
   .pwa-install-label {

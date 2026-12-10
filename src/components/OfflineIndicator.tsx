@@ -1,7 +1,9 @@
 import { Wifi, WifiOff } from 'lucide-react'
+import { useLanguage } from '../contexts/LanguageContext'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 
 export function OfflineIndicator() {
+  const { t } = useLanguage()
   const { isOnline, reconnected } = useOnlineStatus()
 
   if (isOnline && !reconnected) return null
@@ -13,11 +15,7 @@ export function OfflineIndicator() {
       aria-live="polite"
     >
       {isOnline ? <Wifi size={14} /> : <WifiOff size={14} />}
-      <span>
-        {isOnline
-          ? 'Back online · Syncing changes'
-          : 'Offline mode · Cached data & timers active'}
-      </span>
+      <span>{isOnline ? t.offline.online : t.offline.offline}</span>
 
       <style>{`
         .offline-indicator {
